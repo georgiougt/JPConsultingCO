@@ -1,0 +1,68 @@
+# Publish a static preview of the Coastal Luxury site (aura-estates/) to
+# GitHub Pages on every push to main.
+#
+# GitHub Pages cannot run PHP, so this builds the database from the seed
+# scripts, runs the real site on the runner and pre-renders every page in all
+# three languages (aura-estates/bin/build-static.py). Enquiry forms, search
+# filters and the staff area need a server and are switched off in the
+# preview; the production site still needs PHP hosting.
+name: Deploy preview to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# One deployment at a time; a newer push waits rather than cancelling a
+# deployment half-way through.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: pdo_sqlite
+          coverage: none
+
+      # The database is git-ignored (it holds the admin hash and real
+      # enquiries), so the preview is built from the placeholder seed data.
+      - name: Seed the database
+        run: |
+          php aura-estates/bin/seed.php
+          php aura-estates/bin/seed-locations.php
+          php aura-estates/bin/seed-translations.php
+
+      - name: Pre-render the site
+        run: >
+          python3 aura-estates/bin/build-static.py
+          --origin "https://${{ github.repository_owner }}.github.io"
+          --base "${{ github.event.repository.name }}"
+          --out _site
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

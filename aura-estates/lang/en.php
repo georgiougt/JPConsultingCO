@@ -59,7 +59,7 @@ return [
     'lifestyle.alt'     => "The coast road above Aphrodite's Rock on the Paphos shoreline",
     'lifestyle.tax'     => 'Corporate tax — among the lowest headline rates in the European Union.',
     'lifestyle.book'    => 'Book a private consultation',
-    'lifestyle.guide'   => 'Download the residency guide',
+    'lifestyle.guide'   => 'Read the residency guide',
 
     'journal.eyebrow' => 'The Journal',
     'journal.title'   => 'Market updates and island notes',

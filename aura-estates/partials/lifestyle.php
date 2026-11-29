@@ -49,15 +49,18 @@
                 </dl>
 
                 <div id="consultation" class="mt-12 flex flex-col gap-3 sm:flex-row sm:items-center">
-                    <a href="/consultation"
+                    <a href="<?= e(url('/contact')) ?>"
                        class="inline-flex items-center justify-center rounded-full bg-stone-900 px-8 py-4 text-sm font-semibold text-white transition-colors duration-300 hover:bg-brand-700">
                         <?= e(t('lifestyle.book')) ?>
                     </a>
-                    <a href="/guide-residency.pdf"
+                    <?php
+                    $guide = posts_published(1, 'Residency')[0] ?? null;
+                    ?>
+                    <a href="<?= e($guide ? post_url($guide) : url('/blog')) ?>"
                        class="inline-flex items-center justify-center gap-2 rounded-full px-6 py-4 text-sm font-semibold text-stone-800 transition-colors duration-300 hover:text-brand-700">
                         <?= e(t('lifestyle.guide')) ?>
                         <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v13.5m0 0 4.5-4.5M12 16.5 7.5 12M3.75 20.25h16.5" />
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5 21 12m0 0-7.5 7.5M21 12H3" />
                         </svg>
                     </a>
                 </div>

@@ -43,9 +43,14 @@ $isGet   = ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET';
 $isAdmin = str_contains($path, '/admin/');
 
 if ($isGet && !$isAdmin) {
-    // 1. Lowercase. /About and /about are the same page.
-    if ($path !== strtolower($path)) {
-        return $moved(strtolower($path));
+    // 1. Lowercase. /About and /about are the same page. The first segment is
+    //    the site's folder and keeps its own case: it is a name on disk, not a
+    //    page, and the static build serves the site from a folder named after
+    //    the repository (JPConsultingCO), whose case GitHub Pages respects.
+    $folder = (string) strstr(ltrim($path, '/') . '/', '/', true);
+    $rest   = substr($path, strlen($folder) + 1);
+    if ($rest !== strtolower($rest)) {
+        return $moved('/' . $folder . strtolower($rest));
     }
 
     // 2. /index.php -> the directory itself.
