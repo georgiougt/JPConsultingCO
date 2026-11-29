@@ -1,0 +1,23 @@
+<?php
+/**
+ * /search — the search bar's form target.
+ *
+ * The bar carries one set of fields for both registers, so this endpoint reads
+ * the intent and forwards to the right page with the rest of the query intact.
+ * Being a plain redirect, it works with JavaScript disabled.
+ */
+
+declare(strict_types=1);
+
+require __DIR__ . '/src/bootstrap.php';
+
+$intent      = ($_GET['intent'] ?? 'sale') === 'rent' ? 'rent' : 'sale';
+$destination = $intent === 'rent' ? '/for-rent' : '/for-sale';
+
+$params = $_GET;
+unset($params['intent'], $params['page']);
+$params = array_filter($params, static fn ($value): bool => is_string($value) && $value !== '');
+
+$query = http_build_query($params);
+
+redirect($destination . ($query !== '' ? '?' . $query : ''));

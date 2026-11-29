@@ -1,0 +1,110 @@
+<?php
+/**
+ * Seed Russian and Greek for the district landing pages.
+ *
+ * These five are the strongest commercial pages on the site, and their titles
+ * are the head terms in all three languages — «недвижимость в Лимасоле»,
+ * «ακίνητα προς πώληση στη Λεμεσό». Leaving them in English would waste the
+ * translated URLs they sit on.
+ *
+ * Only title, intro and meta_description are seeded. The long editorial `body`
+ * is the agency's own writing and is left to the agency: until it is filled in
+ * through the admin, those pages show the English with a visible note.
+ *
+ * Idempotent — running it twice overwrites with the same values.
+ *
+ *   php bin/seed-translations.php
+ */
+
+declare(strict_types=1);
+
+require __DIR__ . '/../src/bootstrap.php';
+
+$copy = [
+    'limassol' => [
+        'ru' => [
+            'title' => 'Недвижимость в Лимасоле',
+            'intro' => 'Самый дорогой район острова и единственный, где покупатель с равной вероятностью переезжает сюда по работе или приобретает второй дом.',
+            'meta_description' => 'Виллы, пентхаусы у марины и апартаменты на продажу в Лимасоле — от прибрежной дороги Амафус до старого города. Честные консультации от JP Consulting Co.',
+        ],
+        'el' => [
+            'title' => 'Ακίνητα προς πώληση στη Λεμεσό',
+            'intro' => 'Η ακριβότερη επαρχία του νησιού, και η μόνη όπου ο αγοραστής είναι εξίσου πιθανό να μετακομίζει για εργασία όσο και να αγοράζει δεύτερη κατοικία.',
+            'meta_description' => 'Βίλες, ρετιρέ στη μαρίνα και διαμερίσματα προς πώληση στη Λεμεσό, από τον παραλιακό δρόμο του Αμαθούντα ως την παλιά πόλη. Ειλικρινείς συμβουλές από τη JP Consulting Co.',
+        ],
+    ],
+    'paphos' => [
+        'ru' => [
+            'title' => 'Недвижимость в Пафосе',
+            'intro' => 'Рынок вилл, менее вынужденный, чем в Лимасоле, и более медленный в обе стороны — что может играть как за вас, так и против, в зависимости от момента покупки.',
+            'meta_description' => 'Виллы и дома с видом на море на продажу в Пафосе — от Корал Бэй и Пейи до Афродайт Хиллз и Полиса. Разбор по районам от JP Consulting Co.',
+        ],
+        'el' => [
+            'title' => 'Ακίνητα προς πώληση στην Πάφο',
+            'intro' => 'Αγορά με έμφαση στις βίλες, λιγότερο αναγκαστική από τη Λεμεσό και πιο αργή προς τις δύο κατευθύνσεις — κάτι που λειτουργεί υπέρ ή κατά σας ανάλογα με το πότε αγοράζετε.',
+            'meta_description' => 'Βίλες και κατοικίες με θέα θάλασσα προς πώληση στην Πάφο, από τον Κόλπο Κοραλλίων και την Πέγεια ως τα Aphrodite Hills και την Πόλη. Καθοδήγηση ανά περιοχή από τη JP Consulting Co.',
+        ],
+    ],
+    'larnaca' => [
+        'ru' => [
+            'title' => 'Недвижимость в Ларнаке',
+            'intro' => 'Исторически самый доступный район и тот, что изменился сильнее всех по мере развития коридора у аэропорта.',
+            'meta_description' => 'Апартаменты и дома на продажу в Ларнаке — от набережной Маккензи до Ороклини и Перволии. Аналитика рынка от JP Consulting Co.',
+        ],
+        'el' => [
+            'title' => 'Ακίνητα προς πώληση στη Λάρνακα',
+            'intro' => 'Ιστορικά η επαρχία της καλύτερης σχέσης αξίας, και εκείνη που άλλαξε περισσότερο καθώς αναπτύχθηκε ο διάδρομος του αεροδρομίου.',
+            'meta_description' => 'Διαμερίσματα και σπίτια προς πώληση στη Λάρνακα, από την περιοχή Μακένζυ ως την Ορόκλινη και τα Περβόλια. Καθοδήγηση αγοράς από τη JP Consulting Co.',
+        ],
+    ],
+    'famagusta' => [
+        'ru' => [
+            'title' => 'Недвижимость в Фамагусте и Протарасе',
+            'intro' => 'Самый сезонный рынок на острове: сильная летняя аренда, по-настоящему тихая зима и цены, отражающие и то и другое.',
+            'meta_description' => 'Виллы и дома для отдыха на продажу в Протарасе, Айя-Напе и районе Фамагусты. Разбор сезонного рынка от JP Consulting Co.',
+        ],
+        'el' => [
+            'title' => 'Ακίνητα προς πώληση στην Αμμόχωστο και τον Πρωταρά',
+            'intro' => 'Η πιο εποχική αγορά του νησιού: δυνατή καλοκαιρινή μίσθωση, πραγματικά ήσυχοι χειμώνες, και τιμές που αντανακλούν και τα δύο.',
+            'meta_description' => 'Βίλες και εξοχικές κατοικίες προς πώληση στον Πρωταρά, την Αγία Νάπα και την επαρχία Αμμοχώστου. Καθοδήγηση για την εποχική αγορά από τη JP Consulting Co.',
+        ],
+    ],
+    'nicosia' => [
+        'ru' => [
+            'title' => 'Недвижимость в Никосии',
+            'intro' => 'Столица, вдали от моря, и единственный район, где покупатель обычно киприот, а объект — дом для жизни, а не инвестиция.',
+            'meta_description' => 'Таунхаусы и апартаменты на продажу в Никосии — от старого города в крепостных стенах до Энгоми и Строволоса. Консультации от JP Consulting Co.',
+        ],
+        'el' => [
+            'title' => 'Ακίνητα προς πώληση στη Λευκωσία',
+            'intro' => 'Η πρωτεύουσα, στην ενδοχώρα, και η μόνη επαρχία όπου ο αγοραστής είναι συνήθως Κύπριος και το ακίνητο συνήθως κατοικία παρά επένδυση.',
+            'meta_description' => 'Οικίες και διαμερίσματα προς πώληση στη Λευκωσία, από την εντός των τειχών παλιά πόλη ως την Έγκωμη και τον Στρόβολο. Καθοδήγηση από τη JP Consulting Co.',
+        ],
+    ],
+];
+
+$written = 0;
+
+foreach ($copy as $district => $byLocale) {
+    $stmt = db()->prepare('SELECT id FROM locations WHERE district = ?');
+    $stmt->execute([$district]);
+    $id = (int) $stmt->fetchColumn();
+
+    if ($id === 0) {
+        echo "  skipped {$district} — no such district on the register\n";
+        continue;
+    }
+
+    foreach ($byLocale as $locale => $fields) {
+        foreach ($fields as $field => $value) {
+            translation_save('location', $id, $field, $locale, $value);
+            $written++;
+        }
+    }
+
+    echo "  {$district} → ru, el\n";
+}
+
+echo "\nWrote {$written} translations.\n";
+echo "The editorial body of each district page is deliberately NOT seeded —\n";
+echo "fill it in through the admin, or the page shows the English with a note.\n";

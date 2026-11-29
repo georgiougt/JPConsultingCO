@@ -1,0 +1,16 @@
+# macOS
+.DS_Store
+
+# Local tooling
+.claude/
+
+# Dependencies — rebuilt by `npm install` in aura-estates/
+node_modules/
+
+# Runtime data. The SQLite file holds the admin password hash and every
+# enquiry a visitor has sent (names, emails, phone numbers) — it must never
+# reach a repository. Recreate it with `php aura-estates/bin/seed.php`.
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.log

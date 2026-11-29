@@ -1,0 +1,7 @@
+node_modules/
+storage/*.sqlite
+storage/*.sqlite-wal
+storage/*.sqlite-shm
+storage/error.log
+uploads/*
+!uploads/.htaccess
