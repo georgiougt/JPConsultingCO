@@ -22,8 +22,22 @@ if (!function_exists('session_start_once')) {
         session_set_cookie_params([
             'httponly' => true,
             'samesite' => 'Lax',
-            'secure'   => !empty($_SERVER['HTTPS']),
+            'secure'   => request_is_https(),
         ]);
+
+        // A visitor writing a careful enquiry, or an editor writing an article,
+        // takes longer than PHP's default 24 minutes. A folder of our own keeps
+        // other sites on the same server from clearing it out sooner.
+        ini_set('session.gc_maxlifetime', (string) (8 * 3600));
+        $folder = dirname((string) site('db')) . '/sessions';
+        if (is_dir($folder) || @mkdir($folder, 0700, true) || is_dir($folder)) {
+            if (is_writable($folder)) {
+                session_save_path($folder);
+                ini_set('session.gc_probability', '1');
+                ini_set('session.gc_divisor', '100');
+            }
+        }
+
         session_start();
     }
 }
@@ -126,15 +140,24 @@ if (!function_exists('csrf_field')) {
     }
 }
 
-if (!function_exists('csrf_verify')) {
-    /** Aborts the request when a POST arrives without a matching token. */
-    function csrf_verify(): void
+if (!function_exists('csrf_valid')) {
+    /** Whether this POST carries the token its session was given. */
+    function csrf_valid(): bool
     {
         session_start_once();
-        $token = (string) ($_POST['_token'] ?? '');
+        $token = $_POST['_token'] ?? '';
 
-        if ($token === '' || empty($_SESSION['csrf']) || !hash_equals($_SESSION['csrf'], $token)) {
-            http_response_code(419);
+        return is_string($token) && $token !== ''
+            && !empty($_SESSION['csrf']) && hash_equals($_SESSION['csrf'], $token);
+    }
+}
+
+if (!function_exists('csrf_verify')) {
+    /** Hard stop for the admin area. The public forms use enquiry_process(). */
+    function csrf_verify(): void
+    {
+        if (!csrf_valid()) {
+            http_response_code(403);
             exit('Session expired. Go back, reload the page and try again.');
         }
     }

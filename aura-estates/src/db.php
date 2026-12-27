@@ -3,10 +3,14 @@
  * SQLite connection and schema.
  *
  * The schema is created on first connection, so a fresh checkout needs no
- * migration step — delete storage/jpconsulting.sqlite and reseed to start over.
+ * migration step, and an existing database is brought up to date in place the
+ * first time a newer version of the site opens it (DB_SCHEMA_VERSION).
  */
 
 declare(strict_types=1);
+
+// Raise this whenever db_migrate() changes.
+const DB_SCHEMA_VERSION = 2;
 
 if (!function_exists('db')) {
     function db(): PDO
@@ -28,12 +32,28 @@ if (!function_exists('db')) {
             PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
             PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
             PDO::ATTR_EMULATE_PREPARES   => false,
+            PDO::ATTR_TIMEOUT            => 10,
         ]);
 
         $pdo->exec('PRAGMA foreign_keys = ON');
         $pdo->exec('PRAGMA journal_mode = WAL');
 
-        db_migrate($pdo);
+        // Under one write lock, and only when needed: several first requests at
+        // once would otherwise race each other to add the same column.
+        $version = static fn (): int => (int) $pdo->query('PRAGMA user_version')->fetchColumn();
+        if ($version() < DB_SCHEMA_VERSION) {
+            $pdo->exec('BEGIN IMMEDIATE');
+            try {
+                if ($version() < DB_SCHEMA_VERSION) {
+                    db_migrate($pdo);
+                    $pdo->exec('PRAGMA user_version = ' . DB_SCHEMA_VERSION);
+                }
+                $pdo->exec('COMMIT');
+            } catch (Throwable $e) {
+                $pdo->exec('ROLLBACK');
+                throw $e;
+            }
+        }
 
         return $pdo;
     }
@@ -171,6 +191,23 @@ if (!function_exists('db_migrate')) {
 
         // Columns added after the first release.
         db_add_column($pdo, 'enquiries', 'ip_hash', "TEXT NOT NULL DEFAULT ''");
+        // Why an enquiry looks automated ('honeypot', 'fast', 'session'), or ''.
+        db_add_column($pdo, 'enquiries', 'flag', "TEXT NOT NULL DEFAULT ''");
+        // 0 when the office could not be emailed about it.
+        db_add_column($pdo, 'enquiries', 'notified', 'INTEGER NOT NULL DEFAULT 1');
+
+        // Addresses a record used to have, so a renamed listing or article
+        // redirects instead of going 404.
+        $pdo->exec(<<<SQL
+            CREATE TABLE IF NOT EXISTS slug_history (
+                entity     TEXT    NOT NULL,
+                slug       TEXT    NOT NULL,
+                entity_id  INTEGER NOT NULL,
+                created_at TEXT    NOT NULL,
+                PRIMARY KEY (entity, slug)
+            );
+            SQL);
+        $pdo->exec('CREATE INDEX IF NOT EXISTS idx_property_images ON property_images (property_id, sort_order)');
     }
 }
 

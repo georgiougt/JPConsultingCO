@@ -18,6 +18,13 @@
 
 declare(strict_types=1);
 
+// Command line only: over the web this would overwrite the client's work. Some
+// hosts run cron through php-cgi, so ask about the request, not just the SAPI.
+if (isset($_SERVER['REQUEST_METHOD'])) {
+    http_response_code(404);
+    exit;
+}
+
 require __DIR__ . '/../src/bootstrap.php';
 
 if (in_array('--fresh', $argv, true)) {

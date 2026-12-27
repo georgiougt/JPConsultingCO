@@ -8,10 +8,19 @@ require __DIR__ . '/src/bootstrap.php';
 // See contact.php: the session must be open before any output is sent.
 session_start_once();
 
-$slug     = trim((string) ($_GET['ref'] ?? ''));
+$slug     = is_string($_GET['ref'] ?? null) ? trim($_GET['ref']) : '';
 $property = $slug !== '' ? property_find_by_slug($slug) : null;
+$posted   = $_SERVER['REQUEST_METHOD'] === 'POST';
 
 if (!$property || $property['status'] === 'draft') {
+    if ($posted) {
+        // Withdrawn or renamed while the form was open: the enquiry still
+        // counts, so the contact page takes it over.
+        $about = $property ? $property['ref'] . ' — ' . $property['title'] : $slug;
+        require __DIR__ . '/contact.php';
+        exit;
+    }
+
     http_response_code(404);
     require __DIR__ . '/404.php';
     exit;
@@ -19,54 +28,13 @@ if (!$property || $property['status'] === 'draft') {
 
 // One address per listing. The old /property?ref=… form and a lookup by
 // reference (/property/jp-1042) both redirect to the slug URL.
-if ($_SERVER['REQUEST_METHOD'] === 'GET' && current_path() !== '/property/' . $property['slug']) {
+if (!$posted && current_path() !== '/property/' . $property['slug']) {
     header('Location: ' . property_url($property), true, 301);
     exit;
 }
 
-// Enquiry submitted from the panel on this page.
-$errors = [];
-$sent   = false;
-$notice = '';
-$input  = ['name' => '', 'email' => '', 'phone' => '', 'message' => ''];
-
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    csrf_verify();
-
-    $guard = enquiry_guard('property');
-
-    if ($guard === 'silent') {
-        $sent = true;
-    } elseif ($guard !== '') {
-        $notice = $guard;
-    }
-
-    $input = [
-        'name'    => trim((string) ($_POST['name'] ?? '')),
-        'email'   => trim((string) ($_POST['email'] ?? '')),
-        'phone'   => trim((string) ($_POST['phone'] ?? '')),
-        'message' => trim((string) ($_POST['message'] ?? '')),
-    ];
-    if (!$sent && $notice === '') {
-        $errors = validate_enquiry($input);
-
-        if (!$errors) {
-            $enquiry = $input + [
-                'subject'     => $property['ref'] . ' — ' . $property['title'],
-                'property_id' => (int) $property['id'],
-                'source'      => 'property',
-            ];
-
-            enquiry_create($enquiry);
-            notify_enquiry($enquiry, $property);
-
-            $sent  = true;
-            $input = ['name' => '', 'email' => '', 'phone' => '', 'message' => ''];
-        }
-    }
-}
-
-form_opened('property');
+['input' => $input, 'errors' => $errors, 'notice' => $notice, 'sent' => $sent]
+    = enquiry_process('property', $property);
 
 $similar      = property_similar($property, 3);
 $statusLabels = property_status_labels();
@@ -110,6 +78,7 @@ page(
         'header'      => 'solid',
         'canonical'   => '/property/' . $property['slug'],
         'image'       => $property['image'],
+        'robots'      => $sent ? 'noindex, follow' : '',
         'schema'      => [
             property_schema($property),
             breadcrumb_schema([
@@ -236,7 +205,7 @@ page(
                                 </p>
                             </div>
                         <?php else: ?>
-                            <form method="post" class="mt-6" novalidate>
+                            <form method="post" action="<?= e(property_url($property)) ?>#enquire" class="mt-6" novalidate>
                                 <?= csrf_field() ?>
                                 <?= honeypot_field() ?>
                                 <h2 class="font-display text-lg text-stone-900">Enquire about <?= e($property['ref']) ?></h2>

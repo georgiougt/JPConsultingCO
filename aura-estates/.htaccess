@@ -1,12 +1,13 @@
-# JP Consulting Co — production rules (Apache).
+# JP Consulting Co — production rules (Apache / LiteSpeed).
 # The dev server uses ../router.php instead; the two behave the same way.
+# Works unchanged at a domain root and in a subfolder. <Directory> is not legal
+# in this file and takes the whole site down: uploads/ has its own .htaccess.
 
 Options -Indexes
+AcceptPathInfo Off
 
-# Private directories: source, database, seeder.
-RedirectMatch 404 ^/.*/(src|storage|bin)/
 <IfModule mod_authz_core.c>
-    <FilesMatch "\.(sqlite|sqlite-wal|sqlite-shm|db|log)$">
+    <FilesMatch "(?i)\.(sqlite|sqlite-.*|sqlite\..*|db|log|bak|sql)$">
         Require all denied
     </FilesMatch>
 </IfModule>
@@ -14,70 +15,81 @@ RedirectMatch 404 ^/.*/(src|storage|bin)/
 <IfModule mod_rewrite.c>
     RewriteEngine On
 
+    # Private paths. Patterns are relative to this folder, so they hold at the
+    # domain root and in a subfolder alike.
+    RewriteRule (^|/)\.(?!well-known(/|$)) - [F,L]
+    RewriteRule ^(src|storage|bin|data|lang|partials|admin/partials|node_modules)(/|$) - [F,L,NC]
+    RewriteRule ^(package(-lock)?\.json|tailwind\.config\.js|assets/tailwind\.src\.css)$ - [F,L,NC]
+
     # --- Canonical host -------------------------------------------------
-    # One address per page. Uncomment and set the real domain at launch:
-    # force HTTPS and a single www / non-www host, or link equity splits
-    # across up to four versions of every page.
+    # Set the real domain at launch and uncomment, so every page has one
+    # address. X-Forwarded-Proto is checked as well as HTTPS: behind a CDN that
+    # terminates TLS, testing HTTPS alone redirects for ever.
     #
-    # RewriteCond %{HTTPS} off
-    # RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
-    #
-    # RewriteCond %{HTTP_HOST} ^www\.(.+)$ [NC]
-    # RewriteRule ^ https://%1%{REQUEST_URI} [L,R=301]
+    # RewriteCond %{REQUEST_URI} !^/\.well-known/
+    # RewriteCond %{HTTP_HOST} !^www\.example\.com$ [NC,OR]
+    # RewriteCond %{HTTPS}%{HTTP:X-Forwarded-Proto} ^off(http)?$ [NC]
+    # RewriteRule ^ https://www.example.com%{REQUEST_URI} [L,R=301]
 
     # --- Canonical path -------------------------------------------------
-    # Admin is excluded: its URLs are .php by design and it is noindex.
-    # Only GET is redirected — a 301 on POST would drop the form body.
+    # Redirect targets are built from REQUEST_URI, never from the rule's own
+    # match: a relative target is expanded to the path on disk.
+    RewriteCond %{REQUEST_METHOD} ^(GET|HEAD)$
+    RewriteCond %{THE_REQUEST} \s/[^\s?]*index\.php[\s?] [NC]
+    RewriteCond %{REQUEST_URI} ^/*(.*?)index\.php$ [NC]
+    RewriteRule ^ /%1 [L,R=301]
 
-    # /index.php -> the directory itself
-    RewriteCond %{REQUEST_METHOD} GET
-    RewriteCond %{THE_REQUEST} \s/+(.*/)?index\.php[\s?] [NC]
-    RewriteRule ^(.*/)?index\.php$ ./$1 [L,R=301]
-
-    # /about.php -> /about
-    RewriteCond %{REQUEST_METHOD} GET
+    RewriteCond %{REQUEST_METHOD} ^(GET|HEAD)$
     RewriteCond %{REQUEST_URI} !/admin/
-    RewriteCond %{REQUEST_URI} !^/locale\.php
-    RewriteCond %{THE_REQUEST} \s/+(.+?)\.php[\s?] [NC]
-    RewriteRule ^(.+?)\.php$ $1 [L,R=301]
+    RewriteCond %{THE_REQUEST} \s/[^\s?]+\.php[\s?] [NC]
+    RewriteCond %{REQUEST_URI} ^/*(.+?)\.php$ [NC]
+    RewriteRule ^ /%1 [L,R=301]
 
-    # /about/ -> /about, for anything that is not a real directory
-    RewriteCond %{REQUEST_METHOD} GET
+    RewriteCond %{REQUEST_METHOD} ^(GET|HEAD)$
     RewriteCond %{REQUEST_URI} !/admin/
     RewriteCond %{REQUEST_FILENAME} !-d
-    RewriteRule ^(.+)/$ $1 [L,R=301]
+    RewriteCond %{REQUEST_URI} ^/*(.+?)/+$
+    RewriteRule ^ /%1 [L,R=301]
 
-    # --- Generated files ------------------------------------------------
     RewriteRule ^sitemap\.xml$ sitemap.php [L]
     RewriteRule ^robots\.txt$ robots.php [L]
-
-    # --- Translated URLs --------------------------------------------------
-    # /ru/... and /el/... have no files of their own; locale.php resolves the
-    # English path behind the request and includes the script that answers it.
-    # One rule rather than a rewrite per route per language: the mapping lives
-    # in src/routing.php, where it is shared with the dev router.
     RewriteRule ^(ru|el)(/.*)?$ locale.php [L,QSA]
-
-    # --- Content routes -------------------------------------------------
-    # Mirrored in ../router.php for the dev server.
     RewriteRule ^property/([A-Za-z0-9][A-Za-z0-9-]*)$ property.php?ref=$1 [L,QSA]
     RewriteRule ^blog/([A-Za-z0-9][A-Za-z0-9-]*)$ article.php?slug=$1 [L,QSA]
     RewriteRule ^property-for-sale/([A-Za-z0-9][A-Za-z0-9-]*)$ location.php?district=$1 [L,QSA]
 
-    # --- Clean URLs -----------------------------------------------------
-    # /for-sale -> /for-sale.php, when the .php file exists.
+    # One segment only (plus admin/x). Matching deeper paths here loops:
+    # for /about/foo Apache reports the file as "about" and about.php exists.
     RewriteCond %{REQUEST_FILENAME} !-f
     RewriteCond %{REQUEST_FILENAME} !-d
     RewriteCond %{REQUEST_FILENAME}.php -f
-    RewriteRule ^(.*)$ $1.php [L]
+    RewriteRule ^([A-Za-z0-9_-]+|admin/[A-Za-z0-9_-]+)$ $1.php [L]
 
-    # Anything else that is not a real file: the site's 404 page.
     RewriteCond %{REQUEST_FILENAME} !-f
     RewriteCond %{REQUEST_FILENAME} !-d
     RewriteRule ^ 404.php [L]
 </IfModule>
 
-# Uploaded images must never be executed.
-<Directory "uploads">
-    php_flag engine off
-</Directory>
+<IfModule mod_headers.c>
+    Header always set X-Content-Type-Options "nosniff"
+    Header always set X-Frame-Options "SAMEORIGIN"
+    Header always set Referrer-Policy "strict-origin-when-cross-origin"
+
+    # Asset URLs carry ?v=<mtime> and uploads have random names, so both can be
+    # cached for good.
+    <FilesMatch "(?i)\.(css|js|woff2|jpe?g|png|webp|svg|ico)$">
+        Header set Cache-Control "public, max-age=31536000"
+    </FilesMatch>
+</IfModule>
+
+<IfModule mod_deflate.c>
+    AddOutputFilterByType DEFLATE text/html text/css text/plain application/xml application/javascript text/javascript image/svg+xml
+</IfModule>
+
+# Phone photographs. .user.ini carries the same limits for PHP-FPM and LiteSpeed.
+<IfModule mod_php.c>
+    php_value upload_max_filesize 20M
+    php_value post_max_size 100M
+    php_value max_file_uploads 20
+    php_value memory_limit 256M
+</IfModule>

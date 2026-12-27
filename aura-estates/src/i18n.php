@@ -93,6 +93,7 @@ if (!function_exists('route_slugs')) {
                 'about'             => 'o-kompanii',
                 'blog'              => 'blog',
                 'contact'           => 'kontakty',
+                'privacy'           => 'konfidentsialnost',
                 'search'            => 'poisk',
                 'property'          => 'obekt',
                 'property-for-sale' => 'nedvizhimost',
@@ -103,6 +104,7 @@ if (!function_exists('route_slugs')) {
                 'about'             => 'i-etaireia',
                 'blog'              => 'blog',
                 'contact'           => 'epikoinonia',
+                'privacy'           => 'aporrito',
                 'search'            => 'anazitisi',
                 'property'          => 'akinito',
                 'property-for-sale' => 'akinita',
@@ -251,13 +253,13 @@ if (!function_exists('locale_alternates')) {
         foreach (locales() as $code => $locale) {
             $alternates[] = [
                 'hreflang' => $locale['hreflang'],
-                'href'     => site_origin() . base_url() . localise_path($path, $code),
+                'href'     => site_origin() . url($path, $code),
             ];
         }
 
         $alternates[] = [
             'hreflang' => 'x-default',
-            'href'     => site_origin() . base_url() . localise_path($path, default_locale()),
+            'href'     => site_origin() . url($path, default_locale()),
         ];
 
         return $alternates;
@@ -281,7 +283,7 @@ if (!function_exists('locale_switch_links')) {
                 'code'    => $code,
                 'native'  => $locale['native'],
                 'label'   => $locale['label'],
-                'href'    => base_url() . localise_path($path, $code),
+                'href'    => url($path, $code),
                 'current' => $code === $current,
             ];
         }

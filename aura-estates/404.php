@@ -5,6 +5,19 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/src/bootstrap.php';
 
+require_once __DIR__ . '/src/routing.php';
+
+// /About is /about typed in a hurry. .htaccess cannot lowercase, and every miss
+// ends up here. The site's own folder keeps its case.
+$typed = request_path();
+$lower = strtolower($typed);
+if (in_array($_SERVER['REQUEST_METHOD'] ?? 'GET', ['GET', 'HEAD'], true)
+    && $lower !== $typed && !str_contains($typed, '.') && resolve_route(locale_resolve($lower)) !== null) {
+    $query = (string) parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_QUERY);
+    header('Location: ' . base_url() . $lower . ($query !== '' ? '?' . $query : ''), true, 301);
+    exit;
+}
+
 http_response_code(404);
 
 page(

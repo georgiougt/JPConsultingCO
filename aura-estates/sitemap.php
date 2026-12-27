@@ -30,7 +30,7 @@ $entry = static function (string $path, ?string $modified = null, string $freque
     $xml = '';
     foreach (array_keys(locales()) as $locale) {
         $xml .= "    <url>\n";
-        $xml .= '        <loc>' . e(site_origin() . base_url() . localise_path($path, $locale)) . "</loc>\n";
+        $xml .= '        <loc>' . e(site_origin() . url($path, $locale)) . "</loc>\n";
         if ($modified !== null && strtotime($modified)) {
             $xml .= '        <lastmod>' . date('Y-m-d', strtotime($modified)) . "</lastmod>\n";
         }

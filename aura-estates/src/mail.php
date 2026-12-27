@@ -40,6 +40,7 @@ if (!function_exists('send_mail')) {
         $headers = [
             'From'         => site('name') . ' <' . $from . '>',
             'Content-Type' => 'text/plain; charset=UTF-8',
+            'Content-Transfer-Encoding' => 'quoted-printable',
             'MIME-Version' => '1.0',
             'X-Mailer'     => 'jpconsulting-site',
         ];
@@ -56,8 +57,8 @@ if (!function_exists('send_mail')) {
         // -f sets the envelope sender, which SPF checks against.
         $sent = @mail(
             $to,
-            mail_header_safe($subject, 180),
-            wordwrap(str_replace("\r\n", "\n", $body), 78, "\r\n"),
+            mb_encode_mimeheader(mail_header_safe($subject, 180), 'UTF-8', 'B', "\r\n", 9),
+            quoted_printable_encode(str_replace(["\r\n", "\n"], ["\n", "\r\n"], $body)),
             implode("\r\n", $encoded),
             '-f' . $from
         );
@@ -86,6 +87,9 @@ if (!function_exists('notify_enquiry')) {
         $subject = $property !== null
             ? 'Enquiry: ' . $property['ref'] . ' — ' . $property['title']
             : 'Website enquiry: ' . ($enquiry['subject'] ?: 'General');
+        if (($enquiry['flag'] ?? '') !== '') {
+            $subject = '[Check] ' . $subject;
+        }
 
         $lines = [
             'A new enquiry has come in through the website.',
@@ -99,15 +103,19 @@ if (!function_exists('notify_enquiry')) {
         if ($property !== null) {
             $lines[] = 'Property: ' . $property['ref'] . ' — ' . $property['title']
                 . ' (' . $property['location'] . ')';
-            $lines[] = 'Listing:  ' . absolute_url('/property/' . $property['slug']);
+            $lines[] = 'Listing:  ' . site_origin() . url('/property/' . $property['slug'], 'en');
         }
 
         $lines[] = '';
         $lines[] = 'Message:';
         $lines[] = $enquiry['message'];
         $lines[] = '';
+        if (($enquiry['flag'] ?? '') !== '') {
+            $lines[] = 'Marked [Check]: it was sent unusually quickly or from a page left open for a';
+            $lines[] = 'long time. Most are genuine, but look before you reply.';
+        }
         $lines[] = 'Reply straight to this email to answer them directly.';
-        $lines[] = 'Manage it in the panel: ' . absolute_url('/admin/enquiries');
+        $lines[] = 'Manage it in the panel: ' . site_origin() . url('/admin/enquiries', 'en');
 
         return send_mail($to, $subject, implode("\n", $lines), $enquiry['email']);
     }

@@ -21,45 +21,10 @@ $subjects = [
     'Other'      => t('contact.subj_other'),
 ];
 
-$errors = [];
-$sent   = false;
-$notice = '';
-$input  = ['name' => '', 'email' => '', 'phone' => '', 'subject' => 'Buying', 'message' => ''];
-
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    csrf_verify();
-
-    $guard = enquiry_guard('contact');
-
-    if ($guard === 'silent') {
-        // A bot. Show the same page it would see on success and store nothing.
-        $sent = true;
-    } elseif ($guard !== '') {
-        $notice = $guard;
-    }
-
-    $input = [
-        'name'    => trim((string) ($_POST['name'] ?? '')),
-        'email'   => trim((string) ($_POST['email'] ?? '')),
-        'phone'   => trim((string) ($_POST['phone'] ?? '')),
-        'subject' => isset($subjects[$_POST['subject'] ?? '']) ? (string) $_POST['subject'] : 'Other',
-        'message' => trim((string) ($_POST['message'] ?? '')),
-    ];
-    if (!$sent && $notice === '') {
-        $errors = validate_enquiry($input);
-
-        if (!$errors) {
-            enquiry_create($input + ['source' => 'contact']);
-            notify_enquiry($input + ['source' => 'contact']);
-
-            $sent  = true;
-            $input = ['name' => '', 'email' => '', 'phone' => '', 'subject' => 'Buying', 'message' => ''];
-        }
-    }
-}
-
-// Timestamp this render so an instant submission can be spotted.
-form_opened('contact');
+// $about is set when property.php hands over an enquiry about a listing that is
+// no longer online.
+['input' => $input, 'errors' => $errors, 'notice' => $notice, 'sent' => $sent]
+    = enquiry_process('contact', null, $subjects, $about ?? '');
 
 $offices = [
     [
@@ -89,6 +54,8 @@ page(
     [
         'title'       => t('contact.head') . ' — ' . site('name'),
         'description' => t('contact.description', ['phone' => site('phone')]),
+        'canonical'   => '/contact',
+        'robots'      => $sent ? 'noindex, follow' : '',
         'schema'      => [
             breadcrumb_schema([
                 ['name' => t('property.home'), 'path' => '/'],
@@ -150,7 +117,7 @@ page(
                             </p>
                         <?php endif; ?>
 
-                        <form method="post" class="mt-8" novalidate>
+                        <form method="post" action="<?= e(url('/contact')) ?>#enquire" class="mt-8" novalidate>
                             <?= csrf_field() ?>
                             <?= honeypot_field() ?>
 

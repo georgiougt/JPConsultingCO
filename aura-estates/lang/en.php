@@ -412,4 +412,13 @@ return [
     'perk.3_copy' => 'The warmest climate in the European Union, with a swimming season from April to November.',
     'perk.4_title' => 'Inheritance tax',
     'perk.4_copy' => 'No wealth or inheritance tax, and a non-domicile regime that exempts dividends and interest.',
+
+    // Enquiry forms: errors and limits
+    'form.error_name' => 'Please tell us your name.',
+    'form.error_email' => 'Please enter a valid email address so we can reply.',
+    'form.error_message' => 'Please give us a little more detail (at least 10 characters).',
+    'form.leave_blank' => 'Leave this blank',
+    'form.throttled' => 'We have received several enquiries from you in a short time. :wait If it is urgent, please call the office.',
+    'throttle.wait_one' => 'Please wait a minute and try again.',
+    'throttle.wait_many' => 'Please wait about :minutes minutes and try again.',
 ];

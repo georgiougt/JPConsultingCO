@@ -41,10 +41,12 @@ if (!function_exists('url')) {
      */
     function url(string $path = '/', ?string $locale = null): string
     {
-        $path = '/' . ltrim($path, '/');
-        $path = localise_path($path, $locale);
+        // Only the path is translated; a query string or fragment is carried over.
+        $cut  = strcspn($path, '?#');
+        $tail = substr($path, $cut);
+        $path = localise_path('/' . ltrim(substr($path, 0, $cut), '/'), $locale);
 
-        return base_url() . ($path === '' || $path === '/' ? '/' : rtrim($path, '/'));
+        return base_url() . ($path === '' || $path === '/' ? '/' : rtrim($path, '/')) . $tail;
     }
 }
 
@@ -141,13 +143,29 @@ if (!function_exists('image_url')) {
     }
 }
 
+if (!function_exists('request_is_https')) {
+    /** Whether the visitor's side of this request is HTTPS, CDN included. */
+    function request_is_https(): bool
+    {
+        return (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+            || strtolower((string) ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '')) === 'https';
+    }
+}
+
 if (!function_exists('site_origin')) {
-    /** scheme://host for the current request, used for absolute URLs. */
+    /**
+     * scheme://host for absolute URLs: the configured origin, or the request's
+     * own host while none is set. PHP's dev server always follows the request —
+     * bin/build-static.py relies on that to publish under another host.
+     */
     function site_origin(): string
     {
-        $https  = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
-            || ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https';
-        $scheme = $https ? 'https' : 'http';
+        $origin = rtrim((string) site('origin'), '/');
+        if ($origin !== '' && PHP_SAPI !== 'cli-server') {
+            return $origin;
+        }
+
+        $scheme = request_is_https() ? 'https' : 'http';
         $host   = $_SERVER['HTTP_HOST'] ?? 'localhost';
 
         return $scheme . '://' . $host;

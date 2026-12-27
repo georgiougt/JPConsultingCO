@@ -25,6 +25,9 @@ body { -webkit-font-smoothing: antialiased; }
 #site-header[data-state="solid"] .header-bar          { padding-top: .75rem; padding-bottom: .75rem; }
 #site-header[data-state="solid"] [data-nav-active]    { color: #a06f1f; }
 
+/* The honeypot: out of sight for people, present for robots. */
+.form-extra { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+
 /* Progressive reveal — sections fade up as they enter the viewport. */
 .reveal { opacity: 0; transform: translateY(24px); transition: opacity .7s ease, transform .7s ease; }
 .reveal.is-visible { opacity: 1; transform: none; }

@@ -5,3 +5,7 @@ storage/*.sqlite-shm
 storage/error.log
 uploads/*
 !uploads/.htaccess
+storage/sessions/
+storage/*.txt
+storage/backups/
+src/config.local.php
