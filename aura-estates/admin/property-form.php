@@ -154,20 +154,28 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $_POST) {
         }
 
         if (!$errors) {
-            $gallery = array_merge(array_values(array_diff($shown, $deleted)), $added['paths']);
-
             foreach (['price', 'beds', 'baths', 'covered', 'plot'] as $field) {
                 $form[$field] = whole_number($form[$field]);
             }
             $form['year_built'] = $form['year_built'] !== '' ? (int) $form['year_built'] : null;
-            $form['image']      = $gallery[0] ?? '';
-            // The address changes only with the title.
-            $form['slug'] = $isEdit && $form['title'] === $property['title']
-                ? $property['slug']
-                : property_unique_slug($form['title'], $isEdit ? $id : null, $form['ref']);
 
             try {
-                $savedId = db_transaction(static function () use ($form, $isEdit, $id, $gallery): int {
+                $savedId = db_transaction(static function () use ($form, $isEdit, $id, $property, $shown, $deleted, $added): int {
+                    // Read again under the lock: someone else may have added or
+                    // deleted a photograph since the form was opened.
+                    $current = $isEdit && ($row = property_find($id)) ? property_images($row) : [];
+                    $gallery = array_merge(
+                        array_values(array_intersect(array_diff($shown, $deleted), $current)),
+                        array_values(array_diff($current, $shown)),
+                        $added['paths']
+                    );
+                    $form['image'] = $gallery[0] ?? '';
+
+                    // The address changes only with the title.
+                    $form['slug'] = $isEdit && $form['title'] === $property['title']
+                        ? $property['slug']
+                        : property_unique_slug($form['title'], $isEdit ? $id : null, $form['ref']);
+
                     $savedId = property_save($form, $isEdit ? $id : null);
                     property_images_save($savedId, $gallery);
                     // After the record, so a brand-new listing has an id to hang them on.

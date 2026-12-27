@@ -26,7 +26,7 @@ AcceptPathInfo Off
     # address. X-Forwarded-Proto is checked as well as HTTPS: behind a CDN that
     # terminates TLS, testing HTTPS alone redirects for ever.
     #
-    # RewriteCond %{REQUEST_URI} !^/\.well-known/
+    # RewriteCond %{REQUEST_URI} !^/(\.well-known/|404\.php$)
     # RewriteCond %{HTTP_HOST} !^www\.example\.com$ [NC,OR]
     # RewriteCond %{HTTPS}%{HTTP:X-Forwarded-Proto} ^off(http)?$ [NC]
     # RewriteRule ^ https://www.example.com%{REQUEST_URI} [L,R=301]

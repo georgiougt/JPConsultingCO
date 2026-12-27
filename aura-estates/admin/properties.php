@@ -19,7 +19,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $problem === '') {
         property_delete($id);
         flash('Deleted ' . $property['ref'] . ' — ' . $property['title'] . '.');
     } elseif ($property && ($_POST['action'] ?? '') === 'toggle-featured') {
-        property_save(['featured' => $property['featured'] ? 0 : 1] + $property, $id);
+        // Only the star: writing the whole record back would undo an edit being saved meanwhile.
+        db()->prepare('UPDATE properties SET featured = ?, updated_at = ? WHERE id = ?')
+            ->execute([$property['featured'] ? 0 : 1, now(), $id]);
         flash($property['featured']
             ? $property['ref'] . ' removed from the featured collection.'
             : $property['ref'] . ' added to the featured collection.');
