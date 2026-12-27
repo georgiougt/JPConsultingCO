@@ -8,6 +8,8 @@ require __DIR__ . '/partials/layout.php';
 
 auth_require();
 
+// A new installation, or a district added to data/search.php, has none yet.
+locations_ensure();
 $locations = locations_all();
 
 admin_page(
@@ -42,7 +44,7 @@ admin_page(
                         <?php foreach ($locations as $location): ?>
                             <?php
                             $stats = location_stats((string) $location['district']);
-                            $words = str_word_count(strip_tags((string) $location['body']));
+                            $words = word_count((string) $location['body']);
                             $thin  = $stats['total'] < 3 || $words < 250;
                             ?>
                             <tr class="hover:bg-stone-50">

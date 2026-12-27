@@ -35,14 +35,14 @@ if (!$journal) {
                              class="h-full w-full object-cover transition-transform duration-600 group-hover:scale-110">
                     </div>
                     <p class="mt-4 text-[0.65rem] font-semibold uppercase tracking-wider text-brand-700">
-                        <?= e(category_label($post['category'])) ?> &middot; <?= e(date('j M Y', strtotime($post['published_at']))) ?>
+                        <?= e(category_label($post['category'])) ?> &middot; <?= e(format_date($post['published_at'])) ?>
                     </p>
                     <h3 class="mt-2 font-display text-xl font-medium leading-snug text-stone-900 transition-colors group-hover:text-brand-700">
-                        <a href="<?= e(post_url($post)) ?>" class="after:absolute after:inset-0">
+                        <a href="<?= e(post_url($post)) ?>"<?= fallback_lang($post, 'title') ?> class="after:absolute after:inset-0">
                             <?= e($post['title']) ?>
                         </a>
                     </h3>
-                    <p class="mt-2.5 text-sm leading-relaxed text-stone-600"><?= e($post['excerpt']) ?></p>
+                    <p class="mt-2.5 text-sm leading-relaxed text-stone-600"<?= fallback_lang($post, 'excerpt') ?>><?= e($post['excerpt']) ?></p>
                 </article>
             <?php endforeach; ?>
         </div>

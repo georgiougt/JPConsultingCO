@@ -205,6 +205,14 @@ if (!function_exists('enquiry_process')) {
             error_log('Enquiry throttle skipped: ' . $e->getMessage());
         }
 
+        // The privacy page promises old address hashes are erased; nobody may
+        // open the admin area for weeks, so it is done here as well.
+        try {
+            housekeeping();
+        } catch (Throwable $e) {
+            error_log('Housekeeping skipped: ' . $e->getMessage());
+        }
+
         // Only an unmistakable robot is kept out of the office's inbox.
         if ($flag !== 'honeypot' && !notify_enquiry($enquiry, $property)) {
             db()->prepare('UPDATE enquiries SET notified = 0 WHERE id = ?')->execute([$id]);

@@ -26,6 +26,15 @@ if ($route === null) {
     exit;
 }
 
+// The English address with a language in front of it (/ru/for-sale) names a real
+// page, but every page has one address per language and this is not it.
+$proper = localise_path(current_path());
+if (in_array($_SERVER['REQUEST_METHOD'], ['GET', 'HEAD'], true) && request_path() !== $proper) {
+    $query = (string) parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_QUERY);
+    header('Location: ' . url(current_path()) . ($query !== '' ? '?' . $query : ''), true, 301);
+    exit;
+}
+
 foreach ($route['params'] as $key => $value) {
     $_GET[$key]     = $value;
     $_REQUEST[$key] = $value;

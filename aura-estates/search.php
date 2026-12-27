@@ -11,6 +11,14 @@ declare(strict_types=1);
 
 require __DIR__ . '/src/bootstrap.php';
 
+// Whoever types a reference wants that listing, whichever register it is in
+// and whatever else the form happened to have selected.
+$property = property_find_by_reference(input_string($_GET, 'reference'));
+if ($property) {
+    header('Location: ' . property_url($property));
+    exit;
+}
+
 $intent      = ($_GET['intent'] ?? 'sale') === 'rent' ? 'rent' : 'sale';
 $destination = $intent === 'rent' ? '/for-rent' : '/for-sale';
 

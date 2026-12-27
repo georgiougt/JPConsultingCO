@@ -27,18 +27,23 @@ $more = array_slice(array_filter(
 
 page(
     [
-        'title'       => $post['title'] . ' — ' . site('name'),
+        'title'       => page_title($post['title']),
         'description' => $post['excerpt'],
         'schema'      => [
             article_schema($post),
             breadcrumb_schema([
-                ['name' => 'Home', 'path' => '/'],
-                ['name' => 'Blog', 'path' => '/blog'],
+                ['name' => t('property.home'), 'path' => '/'],
+                ['name' => t('nav.blog'), 'path' => '/blog'],
                 ['name' => $post['title'], 'path' => '/blog/' . $post['slug']],
             ]),
         ],
         'header'      => 'solid',
         'canonical'   => '/blog/' . $post['slug'],
+        // English text under a Russian or Greek address is a copy of the
+        // English page until somebody translates it.
+        'robots'      => in_array(current_locale(), untranslated_locales('/blog/' . $post['slug']), true)
+            ? 'noindex, follow'
+            : '',
         'image'       => $post['image'],
         'type'        => 'article',
     ],
@@ -50,13 +55,13 @@ page(
                     <p class="text-[0.7rem] font-semibold uppercase tracking-widest text-sand-300">
                         <?= e(category_label($post['category'])) ?>
                     </p>
-                    <h1 class="mt-5 font-display text-4xl font-medium leading-tight text-white sm:text-5xl">
+                    <h1 class="mt-5 font-display text-4xl font-medium leading-tight text-white sm:text-5xl"<?= fallback_lang($post, 'title') ?>>
                         <?= e($post['title']) ?>
                     </h1>
                     <p class="mt-6 text-sm text-stone-400">
                         <?= e($post['author']) ?> &middot;
-                        <?= e(date('j F Y', strtotime($post['published_at']))) ?> &middot;
-                        <?= e(t('blog.read_time', ['count' => (int) reading_time($post['body'])])) ?>
+                        <?= e(format_date($post['published_at'])) ?> &middot;
+                        <?= e(t_plural('blog.read_time', reading_time($post['body']))) ?>
                     </p>
                 </div>
 
@@ -72,12 +77,12 @@ page(
 
             <div class="-mt-16 bg-stone-50 pb-20 pt-20 sm:-mt-20 sm:pb-24">
                 <div class="mx-auto max-w-3xl px-5 sm:px-8">
-                    <p class="font-display text-xl leading-relaxed text-stone-800 sm:text-2xl">
+                    <p class="font-display text-xl leading-relaxed text-stone-800 sm:text-2xl"<?= fallback_lang($post, 'excerpt') ?>>
                         <?= e($post['excerpt']) ?>
                     </p>
                     <div class="mt-8 border-t border-stone-200 pt-2">
                         <?php render(__DIR__ . '/partials/untranslated.php', ['record' => $post]); ?>
-                        <?= post_body_html($post['body']) ?>
+                        <div<?= fallback_lang($post, 'body') ?>><?= post_body_html($post['body']) ?></div>
                     </div>
 
                     <div class="mt-14 rounded-2xl bg-white p-8 text-center shadow-sm ring-1 ring-stone-200">
@@ -107,7 +112,7 @@ page(
                                 </div>
                                 <p class="mt-4 text-[0.65rem] font-semibold uppercase tracking-wider text-brand-700"><?= e(category_label($other['category'])) ?></p>
                                 <h3 class="mt-1.5 font-display text-lg font-medium leading-snug text-stone-900 transition-colors group-hover:text-brand-700">
-                                    <a href="<?= e(post_url($other)) ?>" class="after:absolute after:inset-0">
+                                    <a href="<?= e(post_url($other)) ?>"<?= fallback_lang($other, 'title') ?> class="after:absolute after:inset-0">
                                         <?= e($other['title']) ?>
                                     </a>
                                 </h3>

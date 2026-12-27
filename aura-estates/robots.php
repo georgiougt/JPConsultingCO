@@ -33,9 +33,9 @@ Disallow: <?= $prefix . localise_path('/search', $locale) ?>
 
 <?php endforeach; ?>
 
-# Filtered, sorted and paginated views are NOT blocked here, deliberately.
-# They carry <meta name="robots" content="noindex, follow">, and a crawler that
-# is refused the URL never reads that tag — it would drop them from the index
+# Filtered and sorted views are NOT blocked here, deliberately. They
+# carry <meta name="robots" content="noindex, follow">, and a crawler that is
+# refused the URL never reads that tag — it would drop them from the index
 # by guesswork and, worse, never follow through to the listings that appear
 # only on page two and beyond. Blocking the path and tagging the page are
 # alternatives, not a pair; the tag is the one that keeps the links alive.

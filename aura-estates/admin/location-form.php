@@ -16,54 +16,69 @@ if (!$location) {
     redirect('/admin/locations');
 }
 
-$form   = $location;
-$errors = [];
+$form    = $location;
+$errors  = [];
+$problem = admin_post_problem();
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    csrf_verify();
-
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && $_POST) {
     $form = array_merge($location, [
-        'title'            => trim((string) ($_POST['title'] ?? '')),
-        'intro'            => trim((string) ($_POST['intro'] ?? '')),
-        'body'             => trim((string) ($_POST['body'] ?? '')),
-        'meta_description' => trim((string) ($_POST['meta_description'] ?? '')),
-        'status'           => ($_POST['status'] ?? 'draft') === 'published' ? 'published' : 'draft',
-        'sort_order'       => (int) ($_POST['sort_order'] ?? 0),
-        'image'            => trim((string) ($_POST['image_existing'] ?? '')),
+        'title'            => input_string($_POST, 'title'),
+        'intro'            => input_string($_POST, 'intro'),
+        'body'             => input_string($_POST, 'body'),
+        'meta_description' => input_string($_POST, 'meta_description'),
+        'status'           => input_string($_POST, 'status') === 'published' ? 'published' : 'draft',
+        'sort_order'       => (int) input_string($_POST, 'sort_order'),
     ]);
 
-    if ($form['title'] === '') {
-        $errors['title'] = 'A title is required — it is the page\'s <h1> and its search result heading.';
-    }
-    if ($form['intro'] === '') {
-        $errors['intro'] = 'The opening line appears under the heading and in the share card.';
-    }
-    if (mb_strlen($form['meta_description']) > 165) {
-        $errors['meta_description'] = 'Search engines cut this off around 160 characters.';
-    }
+    if ($problem === '') {
+        if ($form['title'] === '') {
+            $errors['title'] = 'A title is required: it is the page\'s main heading and its search result heading.';
+        }
+        if ($form['intro'] === '' && $form['status'] === 'published') {
+            $errors['intro'] = 'A published guide needs its opening line, shown under the heading and in the share card.';
+        }
+        if (mb_strlen($form['meta_description']) > 165) {
+            $errors['meta_description'] = 'Search engines cut this off around 160 characters.';
+        }
 
-    $words = str_word_count(strip_tags($form['body']));
-    if ($form['status'] === 'published' && $words < 150) {
-        $errors['body'] = "This page has {$words} words. Publishing it this thin is worse for the site than "
-            . 'leaving it as a draft — search engines treat near-empty location pages as spam.';
-    }
+        $words = word_count($form['body']);
+        if ($form['status'] === 'published' && $words < 150) {
+            $errors['body'] = "This page has {$words} words. Publishing it this thin is worse for the site than "
+                . 'leaving it as a draft — search engines treat near-empty location pages as spam.';
+        }
 
-    $upload = upload_store($_FILES['image'] ?? null, 'area-' . $form['slug']);
-    if ($upload && isset($upload['error'])) {
-        $errors['image'] = $upload['error'];
-    } elseif ($upload && isset($upload['path'])) {
-        upload_delete((string) $location['image']);
-        $form['image'] = $upload['path'];
-    }
+        // Last, and only when the rest is in order: nothing is written to disk for a
+        // form that goes back, and the old picture goes only after the save.
+        $sent  = count(upload_files('image'));
+        $added = $errors ? ['paths' => [], 'error' => ''] : upload_store('image', 'area-' . $form['slug']);
+        if ($added['error'] !== '') {
+            $errors['image'] = $added['error'];
+        }
+        if ($errors && $sent > 0) {
+            $errors['image'] = trim(($errors['image'] ?? '') . ' Please choose the picture again: a browser does not keep it.');
+        }
 
-    if (!$errors) {
-        location_save($form, $id);
-        translations_save_request('location', $id, $_POST);
-        flash('Saved “' . $form['title'] . '”.');
+        if (!$errors) {
+            $form['image'] = $added['paths'][0] ?? $location['image'];
 
-        redirect(($_POST['save_and_continue'] ?? '') !== ''
-            ? '/admin/location-form.php?id=' . $id
-            : '/admin/locations');
+            try {
+                db_transaction(static function () use ($form, $id): void {
+                    location_save($form, $id);
+                    translations_save_request('location', $id, $_POST);
+                });
+            } catch (Throwable $e) {
+                upload_discard($added['paths']);
+                throw $e;
+            }
+            if ($added['paths']) {
+                upload_delete((string) $location['image']);
+            }
+
+            flash('Saved “' . $form['title'] . '”.');
+            redirect(input_string($_POST, 'save_and_continue') !== ''
+                ? '/admin/location-form.php?id=' . $id
+                : '/admin/locations');
+        }
     }
 }
 
@@ -79,23 +94,18 @@ admin_page(
         'lede'    => '/property-for-sale/' . $location['slug'],
         'actions' => '<a href="' . e(url('/admin/locations')) . '" class="rounded-full border border-stone-300 px-5 py-2.5 text-sm font-medium text-stone-700 transition-colors hover:border-brand-600 hover:text-brand-700">Back to the list</a>',
     ],
-    static function () use ($form, $errors, $stats, $translationValues): void {
+    static function () use ($form, $errors, $problem, $stats, $translationValues): void {
         $err = static fn (string $key): string => isset($errors[$key])
-            ? '<p class="mt-1.5 text-xs font-medium text-red-700">' . $errors[$key] . '</p>'
+            ? '<p class="mt-1.5 text-xs font-medium text-red-700">' . e($errors[$key]) . '</p>'
             : '';
         $ring = static fn (string $key): string => isset($errors[$key]) ? 'border-red-400' : '';
-        $words = str_word_count(strip_tags((string) $form['body']));
+        $words = word_count((string) $form['body']);
         ?>
 
-        <?php if ($errors): ?>
-            <p role="alert" class="mb-6 rounded-xl bg-red-50 px-5 py-4 text-sm font-medium text-red-800 ring-1 ring-red-200">
-                Nothing was saved — please correct the fields marked below.
-            </p>
-        <?php endif; ?>
+        <?php admin_problem_box($errors ? 'Nothing was saved — please correct the fields marked below.' : $problem); ?>
 
-        <form method="post" enctype="multipart/form-data" class="grid gap-6 lg:grid-cols-[1.7fr_1fr]">
+        <form method="post" enctype="multipart/form-data" class="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
             <?= csrf_field() ?>
-            <input type="hidden" name="image_existing" value="<?= e((string) $form['image']) ?>">
 
             <div class="space-y-6">
                 <section class="rounded-2xl bg-white p-6 ring-1 ring-stone-200">
@@ -107,7 +117,7 @@ admin_page(
 
                     <label class="mt-5 block">
                         <span class="adm-label">Opening line</span>
-                        <textarea name="intro" rows="2" required class="adm-input <?= $ring('intro') ?>"><?= e((string) $form['intro']) ?></textarea>
+                        <textarea name="intro" rows="2" class="adm-input <?= $ring('intro') ?>"><?= e((string) $form['intro']) ?></textarea>
                         <?= $err('intro') ?>
                         <span class="mt-1.5 block text-xs text-stone-500">One sentence under the heading. Also used on the share card.</span>
                     </label>
@@ -200,27 +210,18 @@ admin_page(
                     </div>
                     <label class="mt-4 block">
                         <span class="adm-label">Replace the image</span>
-                        <input type="file" name="image" accept="image/jpeg,image/png,image/webp" id="loc-image-input"
+                        <input type="file" name="image" accept="image/jpeg,image/png,image/webp" data-photos="loc-image-preview"
                                class="block w-full text-sm text-stone-600 file:mr-3 file:rounded-full file:border-0 file:bg-stone-900 file:px-4 file:py-2 file:text-xs file:font-semibold file:text-white hover:file:bg-stone-800">
                         <?= $err('image') ?>
                         <span class="mt-2 block text-xs text-stone-500">
                             A photograph of this district, not stock imagery, if at all possible.
+                            JPEG, PNG or WebP, up to <?= e(upload_size_label(upload_limit())) ?>.
                         </span>
                     </label>
-                    <script>
-                        (function () {
-                            var input   = document.getElementById('loc-image-input');
-                            var preview = document.getElementById('loc-image-preview');
-                            input.addEventListener('change', function () {
-                                if (input.files && input.files[0]) {
-                                    preview.src = URL.createObjectURL(input.files[0]);
-                                }
-                            });
-                        })();
-                    </script>
                 </section>
             </aside>
         </form>
+        <?php admin_upload_script(); ?>
         <?php
     }
 );

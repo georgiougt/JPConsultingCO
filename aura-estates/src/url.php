@@ -139,6 +139,14 @@ if (!function_exists('image_url')) {
                 : $stored;
         }
 
+        // Uploads keep a smaller copy for cards and thumbnails.
+        if ($width <= 960 && str_starts_with($stored, 'uploads/')) {
+            $card = upload_card_path($stored);
+            if (is_file(site('uploads') . '/' . basename($card))) {
+                $stored = $card;
+            }
+        }
+
         return base_url() . '/' . ltrim($stored, '/');
     }
 }

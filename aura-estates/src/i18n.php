@@ -244,13 +244,24 @@ if (!function_exists('locale_alternates')) {
      * where one page omits the others is ignored wholesale rather than
      * partially honoured. x-default points at English.
      *
+     * A language whose version is only English text is left out, and the page
+     * itself then names no alternates: see untranslated_locales().
+     *
      * @return array<int, array{hreflang: string, href: string}>
      */
     function locale_alternates(string $path): array
     {
         $alternates = [];
+        $missing    = untranslated_locales($path);
+
+        if (in_array(current_locale(), $missing, true)) {
+            return [];
+        }
 
         foreach (locales() as $code => $locale) {
+            if (in_array($code, $missing, true)) {
+                continue;
+            }
             $alternates[] = [
                 'hreflang' => $locale['hreflang'],
                 'href'     => site_origin() . url($path, $code),
@@ -300,6 +311,25 @@ if (!function_exists('location_label')) {
     }
 }
 
+if (!function_exists('city_label')) {
+    /**
+     * An office city, as config.php names it, in the current language. A city
+     * with no entry in the catalogues shows as typed.
+     */
+    function city_label(string $city): string
+    {
+        foreach (['district.', 'city.'] as $group) {
+            $key   = $group . strtolower(trim($city));
+            $label = t($key);
+            if ($label !== $key) {
+                return $label;
+            }
+        }
+
+        return $city;
+    }
+}
+
 if (!function_exists('plural_form')) {
     /**
      * Which plural form a count takes in the current language.
@@ -344,6 +374,38 @@ if (!function_exists('t_plural')) {
     function t_plural(string $key, int $count, array $replace = []): string
     {
         return t($key . '.' . plural_form($count), $replace + ['count' => $count]);
+    }
+}
+
+if (!function_exists('format_date')) {
+    /**
+     * A stored date as it is written in the current language:
+     * '2026-11-15' -> '15 November 2026' / '15 ноября 2026 г.' / '15 Νοεμβρίου 2026'.
+     *
+     * The month names are spelled out here because ext-intl is optional on
+     * shared hosting. Russian and Greek both need the genitive after a day
+     * number, which is why this is not a plain list of month names.
+     */
+    function format_date(?string $date, ?string $locale = null): string
+    {
+        $time = $date !== null && trim($date) !== '' ? strtotime($date) : false;
+        if ($time === false) {
+            return '';
+        }
+
+        $months = [
+            'ru' => ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня',
+                'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'],
+            'el' => ['Ιανουαρίου', 'Φεβρουαρίου', 'Μαρτίου', 'Απριλίου', 'Μαΐου', 'Ιουνίου',
+                'Ιουλίου', 'Αυγούστου', 'Σεπτεμβρίου', 'Οκτωβρίου', 'Νοεμβρίου', 'Δεκεμβρίου'],
+        ][$locale ?? current_locale()] ?? null;
+
+        if ($months === null) {
+            return date('j F Y', $time);
+        }
+
+        return date('j', $time) . ' ' . $months[(int) date('n', $time) - 1] . ' ' . date('Y', $time)
+            . (($locale ?? current_locale()) === 'ru' ? ' г.' : '');
     }
 }
 

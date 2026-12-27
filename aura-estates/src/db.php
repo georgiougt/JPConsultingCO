@@ -252,12 +252,155 @@ if (!function_exists('now')) {
     }
 }
 
-if (!function_exists('slugify')) {
-    function slugify(string $value): string
+if (!function_exists('transliterate')) {
+    /**
+     * Greek, Cyrillic and accented Latin letters in plain ASCII, lower case.
+     * Done here rather than with ext-intl, which not every host has.
+     */
+    function transliterate(string $value): string
     {
-        $slug = strtolower(trim($value));
-        $slug = preg_replace('/[^a-z0-9]+/', '-', $slug) ?? '';
+        static $map = [
+            // Greek. The digraphs come first: strtr() prefers the longest match.
+            'ου' => 'ou', 'ού' => 'ou', 'αυ' => 'av', 'αύ' => 'av', 'ευ' => 'ev', 'εύ' => 'ev',
+            'α' => 'a', 'ά' => 'a', 'β' => 'v', 'γ' => 'g', 'δ' => 'd', 'ε' => 'e', 'έ' => 'e',
+            'ζ' => 'z', 'η' => 'i', 'ή' => 'i', 'θ' => 'th', 'ι' => 'i', 'ί' => 'i', 'ϊ' => 'i', 'ΐ' => 'i',
+            'κ' => 'k', 'λ' => 'l', 'μ' => 'm', 'ν' => 'n', 'ξ' => 'x', 'ο' => 'o', 'ό' => 'o',
+            'π' => 'p', 'ρ' => 'r', 'σ' => 's', 'ς' => 's', 'τ' => 't', 'υ' => 'y', 'ύ' => 'y',
+            'ϋ' => 'y', 'ΰ' => 'y', 'φ' => 'f', 'χ' => 'ch', 'ψ' => 'ps', 'ω' => 'o', 'ώ' => 'o',
+            // Cyrillic.
+            'а' => 'a', 'б' => 'b', 'в' => 'v', 'г' => 'g', 'д' => 'd', 'е' => 'e', 'ё' => 'e',
+            'ж' => 'zh', 'з' => 'z', 'и' => 'i', 'й' => 'y', 'к' => 'k', 'л' => 'l', 'м' => 'm',
+            'н' => 'n', 'о' => 'o', 'п' => 'p', 'р' => 'r', 'с' => 's', 'т' => 't', 'у' => 'u',
+            'ф' => 'f', 'х' => 'kh', 'ц' => 'ts', 'ч' => 'ch', 'ш' => 'sh', 'щ' => 'shch', 'ъ' => '',
+            'ы' => 'y', 'ь' => '', 'э' => 'e', 'ю' => 'yu', 'я' => 'ya',
+            'і' => 'i', 'ї' => 'yi', 'є' => 'ye', 'ґ' => 'g',
+            // Accented Latin.
+            'à' => 'a', 'á' => 'a', 'â' => 'a', 'ã' => 'a', 'ä' => 'a', 'å' => 'a', 'æ' => 'ae',
+            'ç' => 'c', 'è' => 'e', 'é' => 'e', 'ê' => 'e', 'ë' => 'e', 'ì' => 'i', 'í' => 'i',
+            'î' => 'i', 'ï' => 'i', 'ñ' => 'n', 'ò' => 'o', 'ó' => 'o', 'ô' => 'o', 'õ' => 'o',
+            'ö' => 'o', 'ø' => 'o', 'ß' => 'ss', 'ù' => 'u', 'ú' => 'u', 'û' => 'u', 'ü' => 'u', 'ÿ' => 'y',
+        ];
 
-        return trim($slug, '-') ?: 'item';
+        return strtr(mb_strtolower($value, 'UTF-8'), $map);
+    }
+}
+
+if (!function_exists('slugify')) {
+    /** $fallback is used when nothing in $value can be spelled in ASCII. */
+    function slugify(string $value, string $fallback = 'item'): string
+    {
+        $slug = trim(preg_replace('/[^a-z0-9]+/', '-', transliterate($value)) ?? '', '-');
+
+        return $slug !== '' ? $slug : ($fallback === 'item' ? 'item' : slugify($fallback));
+    }
+}
+
+if (!function_exists('search_key')) {
+    /**
+     * What a typed search and a stored text are compared by: "jp 1042" and
+     * "JP-1042" agree, and so do "Вилла" and "вилла", or "Λεμεσός" without
+     * its accent.
+     */
+    function search_key(string $value): string
+    {
+        return preg_replace('/[^a-z0-9]+/', '', transliterate($value)) ?? '';
+    }
+}
+
+if (!function_exists('unique_slug')) {
+    /**
+     * A free address in $table ('properties' | 'posts'). One that another
+     * record used to have counts as taken: links to it still redirect there.
+     */
+    function unique_slug(string $table, string $entity, string $title, ?int $ignoreId, string $fallback): string
+    {
+        $base = slugify($title, $fallback);
+        $slug = $base;
+        $n    = 2;
+
+        $live = db()->prepare("SELECT 1 FROM $table WHERE slug = ? AND id IS NOT ?");
+        $past = db()->prepare('SELECT 1 FROM slug_history WHERE entity = ? AND slug = ? AND entity_id IS NOT ?');
+
+        while (true) {
+            $live->execute([$slug, $ignoreId]);
+            $past->execute([$entity, $slug, $ignoreId]);
+            $taken = $live->fetchColumn() || $past->fetchColumn();
+            $live->closeCursor();
+            $past->closeCursor();
+            if (!$taken) {
+                return $slug;
+            }
+            $slug = $base . '-' . $n++;
+        }
+    }
+}
+
+if (!function_exists('slug_changed')) {
+    /** Remember the address a record is leaving, so links to it redirect. */
+    function slug_changed(string $entity, int $id, string $old, string $new): void
+    {
+        // An address in use again is not a former one.
+        db()->prepare('DELETE FROM slug_history WHERE entity = ? AND slug = ?')->execute([$entity, $new]);
+
+        if ($old !== '' && $old !== $new) {
+            db()->prepare(
+                'INSERT INTO slug_history (entity, slug, entity_id, created_at) VALUES (?, ?, ?, ?)
+                 ON CONFLICT (entity, slug) DO UPDATE SET entity_id = excluded.entity_id, created_at = excluded.created_at'
+            )->execute([$entity, $old, $id, now()]);
+        }
+    }
+}
+
+if (!function_exists('slug_former_owner')) {
+    /** The record that used to live at $slug, if any. */
+    function slug_former_owner(string $entity, string $slug): ?int
+    {
+        $stmt = db()->prepare('SELECT entity_id FROM slug_history WHERE entity = ? AND slug = ?');
+        $stmt->execute([$entity, $slug]);
+        $id = $stmt->fetchColumn();
+
+        return $id === false ? null : (int) $id;
+    }
+}
+
+if (!function_exists('db_transaction')) {
+    /** Run $work so that either all of its writes happen or none does. */
+    function db_transaction(callable $work): mixed
+    {
+        // IMMEDIATE takes the write lock up front: a transaction that starts by
+        // reading cannot always be upgraded, and fails at once instead of waiting.
+        db()->exec('BEGIN IMMEDIATE');
+        try {
+            $result = $work();
+            db()->exec('COMMIT');
+
+            return $result;
+        } catch (Throwable $e) {
+            db()->exec('ROLLBACK');
+            throw $e;
+        }
+    }
+}
+
+if (!function_exists('housekeeping')) {
+    /**
+     * Forget what is no longer needed, at most once a day: the hashed address
+     * on enquiries after 30 days, and finished throttle windows. Enquiries
+     * themselves are never deleted automatically.
+     * Runs from the admin panel and from bin/backup.php.
+     */
+    function housekeeping(): void
+    {
+        if (setting('housekeeping_on') === date('Y-m-d')) {
+            return;
+        }
+
+        db()->prepare("UPDATE enquiries SET ip_hash = '' WHERE ip_hash <> '' AND created_at < ?")
+            ->execute([date('Y-m-d H:i:s', strtotime('-30 days'))]);
+        $old = db()->prepare('DELETE FROM rate_limits WHERE window_start < ?');
+        $old->bindValue(1, time() - 86400, PDO::PARAM_INT);
+        $old->execute();
+
+        setting_put('housekeeping_on', date('Y-m-d'));
     }
 }

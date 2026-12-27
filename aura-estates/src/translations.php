@@ -248,6 +248,67 @@ if (!function_exists('apply_translations')) {
     }
 }
 
+if (!function_exists('untranslated_locales')) {
+    /**
+     * The languages in which a page is still only English text.
+     *
+     * The one place that decides it: article.php marks such a page noindex, and
+     * hreflang and the sitemap leave it out, so the three can never disagree.
+     * The page itself stays reachable, with its notice, for a visitor.
+     *
+     * Only articles qualify. A property or district page in Russian or Greek
+     * has translated facts, labels and headings whatever its description is in.
+     *
+     * @param  string $path  English canonical path, '/blog/<slug>'
+     * @return array<int, string> locale codes
+     */
+    function untranslated_locales(string $path): array
+    {
+        static $cache = [];
+
+        $path = '/' . trim(strtok($path, '?#') ?: '', '/');
+        if (isset($cache[$path])) {
+            return $cache[$path];
+        }
+        if (!preg_match('#^/blog/([^/]+)$#', $path, $m)) {
+            return $cache[$path] = [];
+        }
+
+        $stmt = db()->prepare("SELECT * FROM posts WHERE slug = ? AND status = 'published'");
+        $stmt->execute([$m[1]]);
+        $post = $stmt->fetch();
+        $stmt->closeCursor();
+        if (!$post) {
+            return $cache[$path] = [];
+        }
+
+        $missing = [];
+        foreach (translation_progress('post', (int) $post['id'], $post) as $code => $progress) {
+            if ($progress['done'] < $progress['total']) {
+                $missing[] = $code;
+            }
+        }
+
+        return $cache[$path] = $missing;
+    }
+}
+
+if (!function_exists('fallback_lang')) {
+    /**
+     * ' lang="en"' for an element whose text fell back to English, else ''.
+     *
+     * Without it a screen reader reads the English aloud with Russian or Greek
+     * pronunciation. Echo it inside the opening tag:
+     * <h1<?= fallback_lang($post, 'title') ?>>.
+     */
+    function fallback_lang(array $record, string $field): string
+    {
+        return in_array($field, $record['_untranslated'] ?? [], true)
+            ? ' lang="' . default_locale() . '"'
+            : '';
+    }
+}
+
 if (!function_exists('translation_save')) {
     /**
      * Store (or clear) one field in one language.

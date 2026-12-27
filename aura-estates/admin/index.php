@@ -5,12 +5,14 @@ declare(strict_types=1);
 
 require __DIR__ . '/../src/bootstrap.php';
 require __DIR__ . '/partials/layout.php';
+require __DIR__ . '/partials/inbox.php';
 
 auth_require();
 
 $counts    = property_counts();
 $pending   = enquiries_unhandled_count();
-$recent    = array_slice(enquiries_all(), 0, 5);
+$recent    = inbox_page('all', 1, 5)['items'];
+$toCheck   = inbox_counts()['check'];
 $newest    = properties_search(['sort' => 'newest', 'page' => 1], 5, false);
 $postCount = (int) db()->query("SELECT COUNT(*) FROM posts WHERE status = 'published'")->fetchColumn();
 
@@ -28,7 +30,7 @@ admin_page(
         'lede'    => 'The register at a glance.',
         'actions' => '<a href="' . e(url('/admin/property-form.php')) . '" class="rounded-full bg-brand-600 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-brand-700">Add a property</a>',
     ],
-    static function () use ($tiles, $recent, $newest, $postCount, $counts): void {
+    static function () use ($tiles, $recent, $newest, $postCount, $counts, $toCheck): void {
         ?>
         <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <?php foreach ($tiles as $tile): ?>
@@ -40,10 +42,17 @@ admin_page(
             <?php endforeach; ?>
         </div>
 
-        <div class="mt-8 grid gap-6 lg:grid-cols-2">
+        <?php if ($toCheck > 0): ?>
+            <p class="mt-4 text-sm text-stone-600">
+                <a href="<?= e(url('/admin/enquiries')) ?>?filter=check" class="font-semibold text-brand-700 hover:underline"><?= (int) $toCheck ?>
+                    <?= $toCheck === 1 ? 'enquiry looks' : 'enquiries look' ?> automated</a>. Worth a glance now and then: some are genuine.
+            </p>
+        <?php endif; ?>
+
+        <div class="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-2">
 
             <!-- Recent enquiries -->
-            <section class="rounded-2xl bg-white ring-1 ring-stone-200">
+            <section class="min-w-0 rounded-2xl bg-white ring-1 ring-stone-200">
                 <div class="flex items-center justify-between border-b border-stone-200 px-6 py-4">
                     <h2 class="font-display text-lg font-medium text-stone-900">Latest enquiries</h2>
                     <a href="<?= e(url('/admin/enquiries')) ?>" class="text-xs font-semibold uppercase tracking-wider text-brand-700 hover:underline">View all</a>
@@ -62,7 +71,9 @@ admin_page(
                                 </div>
                                 <div class="shrink-0 text-right">
                                     <p class="text-xs text-stone-500"><?= e(date('j M', strtotime($enquiry['created_at']))) ?></p>
-                                    <?php if (!$enquiry['handled']): ?>
+                                    <?php if ($enquiry['flag'] !== ''): ?>
+                                        <span class="mt-1 inline-block rounded-full bg-amber-50 px-2 py-0.5 text-[0.6rem] font-semibold uppercase tracking-wider text-amber-800 ring-1 ring-amber-200">To check</span>
+                                    <?php elseif (!$enquiry['handled']): ?>
                                         <span class="mt-1 inline-block rounded-full bg-brand-600 px-2 py-0.5 text-[0.6rem] font-semibold uppercase tracking-wider text-white">New</span>
                                     <?php endif; ?>
                                 </div>
@@ -73,7 +84,7 @@ admin_page(
             </section>
 
             <!-- Recently added properties -->
-            <section class="rounded-2xl bg-white ring-1 ring-stone-200">
+            <section class="min-w-0 rounded-2xl bg-white ring-1 ring-stone-200">
                 <div class="flex items-center justify-between border-b border-stone-200 px-6 py-4">
                     <h2 class="font-display text-lg font-medium text-stone-900">Recently added</h2>
                     <a href="<?= e(url('/admin/properties')) ?>" class="text-xs font-semibold uppercase tracking-wider text-brand-700 hover:underline">All properties</a>

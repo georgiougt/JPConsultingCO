@@ -21,7 +21,7 @@ $counts    = property_counts();
 // truncated result still reads correctly.
 page(
     [
-        'title'       => t('home.title') . ' — ' . site('name'),
+        'title'       => page_title(t('home.title')),
         'description' => t('home.description'),
         'header'      => 'transparent',
         'canonical'   => '/',

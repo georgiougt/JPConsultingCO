@@ -28,21 +28,21 @@ $subjects = [
 
 $offices = [
     [
-        'city'  => 'Limassol',
+        'city'  => city_label('Limassol'),
         'note'  => t('office.head'),
         'lines' => site('address'),
         'phone' => site('phone'),
         'hours' => t('office.hours_lim'),
     ],
     [
-        'city'  => 'Larnaca',
+        'city'  => city_label('Larnaca'),
         'note'  => t('office.eastern'),
         'lines' => ['Athinon Avenue 42', 'Finikoudes', '6023 Larnaca'],
         'phone' => '+357 24 000 000',
         'hours' => t('office.hours_lar'),
     ],
     [
-        'city'  => 'London',
+        'city'  => city_label('London'),
         'note'  => t('office.appointment'),
         'lines' => ['14 Hanover Square', 'Mayfair', 'London W1S 1HP'],
         'phone' => '+44 20 0000 0000',
@@ -52,7 +52,7 @@ $offices = [
 
 page(
     [
-        'title'       => t('contact.head') . ' — ' . site('name'),
+        'title'       => page_title(t('contact.head')),
         'description' => t('contact.description', ['phone' => site('phone')]),
         'canonical'   => '/contact',
         'robots'      => $sent ? 'noindex, follow' : '',
@@ -62,15 +62,12 @@ page(
                 ['name' => t('nav.contact'), 'path' => '/contact'],
             ]),
             ['@type' => 'ContactPage', 'url' => absolute_url('/contact'),
-             'about' => ['@id' => absolute_url('/') . '#organization']],
+             'about' => ['@id' => organization_id()]],
         ],
         'header'      => 'solid',
         'image'       => 'https://images.pexels.com/photos/1571460/pexels-photo-1571460.jpeg',
     ],
     static function () use ($subjects, $errors, $sent, $notice, $input, $offices): void {
-        $label = 'text-[0.65rem] font-semibold uppercase tracking-widest text-stone-500';
-        $field = 'mt-2 w-full rounded-lg border border-stone-300 bg-white px-4 py-3 text-sm text-stone-900 outline-none transition-colors focus:border-brand-600';
-
         render(__DIR__ . '/partials/page-hero.php', [
             'eyebrow' => t('contact.eyebrow'),
             'title'   => t('contact.h1'),
@@ -79,13 +76,13 @@ page(
         ]);
         ?>
 
-        <section class="bg-stone-50 py-16 sm:py-20">
-            <div class="mx-auto grid max-w-7xl gap-12 px-5 sm:px-8 lg:grid-cols-[1.3fr_1fr] lg:gap-16 lg:px-12">
+        <section class="bg-stone-50 py-10 sm:py-20">
+            <div class="mx-auto grid max-w-7xl gap-12 px-5 sm:px-8 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] lg:items-start lg:gap-16 lg:px-12">
 
                 <!-- Enquiry form -->
-                <div class="rounded-2xl bg-white p-8 shadow-sm ring-1 ring-stone-200 sm:p-10">
+                <div id="enquire" class="scroll-mt-20 rounded-2xl bg-white p-6 shadow-sm ring-1 ring-stone-200 sm:p-10">
                     <?php if ($sent): ?>
-                        <div class="py-10 text-center">
+                        <div class="py-10 text-center" role="status" tabindex="-1" data-form-answer>
                             <div class="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-sand-100">
                                 <svg class="h-7 w-7 text-brand-700" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
                                     <path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5" />
@@ -107,73 +104,13 @@ page(
                             <?= e(t('contact.form_lede')) ?>
                         </p>
 
-                        <?php if ($notice !== ''): ?>
-                            <p class="mt-6 rounded-lg bg-amber-50 px-4 py-3 text-sm font-medium text-amber-900" role="alert">
-                                <?= e($notice) ?>
-                            </p>
-                        <?php elseif ($errors): ?>
-                            <p class="mt-6 rounded-lg bg-red-50 px-4 py-3 text-sm font-medium text-red-800" role="alert">
-                                <?= e(t('contact.errors')) ?>
-                            </p>
-                        <?php endif; ?>
-
-                        <form method="post" action="<?= e(url('/contact')) ?>#enquire" class="mt-8" novalidate>
-                            <?= csrf_field() ?>
-                            <?= honeypot_field() ?>
-
-                            <div class="grid gap-5 sm:grid-cols-2">
-                                <label class="block">
-                                    <span class="<?= $label ?>"><?= e(t('contact.name')) ?></span>
-                                    <input type="text" name="name" required value="<?= e($input['name']) ?>"
-                                           class="<?= $field ?> <?= isset($errors['name']) ? 'border-red-400' : '' ?>">
-                                    <?php if (isset($errors['name'])): ?>
-                                        <span class="mt-1.5 block text-xs text-red-700"><?= e($errors['name']) ?></span>
-                                    <?php endif; ?>
-                                </label>
-
-                                <label class="block">
-                                    <span class="<?= $label ?>"><?= e(t('contact.email')) ?></span>
-                                    <input type="email" name="email" required value="<?= e($input['email']) ?>"
-                                           class="<?= $field ?> <?= isset($errors['email']) ? 'border-red-400' : '' ?>">
-                                    <?php if (isset($errors['email'])): ?>
-                                        <span class="mt-1.5 block text-xs text-red-700"><?= e($errors['email']) ?></span>
-                                    <?php endif; ?>
-                                </label>
-
-                                <label class="block">
-                                    <span class="<?= $label ?>"><?= e(t('contact.phone')) ?> <span class="font-normal normal-case tracking-normal text-stone-400"><?= e(t('contact.optional')) ?></span></span>
-                                    <input type="tel" name="phone" value="<?= e($input['phone']) ?>" class="<?= $field ?>">
-                                </label>
-
-                                <label class="block">
-                                    <span class="<?= $label ?>"><?= e(t('contact.subject')) ?></span>
-                                    <select name="subject" class="field <?= $field ?> cursor-pointer">
-                                        <?php foreach ($subjects as $value => $text): ?>
-                                            <option value="<?= e($value) ?>" <?= $input['subject'] === $value ? 'selected' : '' ?>><?= e($text) ?></option>
-                                        <?php endforeach; ?>
-                                    </select>
-                                </label>
-                            </div>
-
-                            <label class="mt-5 block">
-                                <span class="<?= $label ?>"><?= e(t('contact.message')) ?></span>
-                                <textarea name="message" rows="6" required
-                                          placeholder="<?= e(t('contact.message_placeholder')) ?>"
-                                          class="<?= $field ?> placeholder:text-stone-400 <?= isset($errors['message']) ? 'border-red-400' : '' ?>"><?= e($input['message']) ?></textarea>
-                                <?php if (isset($errors['message'])): ?>
-                                    <span class="mt-1.5 block text-xs text-red-700"><?= e($errors['message']) ?></span>
-                                <?php endif; ?>
-                            </label>
-
-                            <button type="submit"
-                                    class="mt-7 w-full rounded-full bg-brand-600 px-7 py-4 text-sm font-semibold text-white transition-colors hover:bg-brand-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 focus-visible:ring-offset-2 sm:w-auto sm:px-10">
-                                <?= e(t('contact.submit')) ?>
-                            </button>
-
-                            <p class="mt-5 text-xs leading-relaxed text-stone-500">
-                                <?= e(t('contact.privacy')) ?>
-                            </p>
-                        </form>
+                        <?php render(__DIR__ . '/partials/enquiry-form.php', [
+                            'action'   => url('/contact') . '#enquire',
+                            'input'    => $input,
+                            'errors'   => $errors,
+                            'notice'   => $notice,
+                            'subjects' => $subjects,
+                        ]); ?>
                     <?php endif; ?>
                 </div>
 
@@ -183,7 +120,7 @@ page(
                         <h2 class="font-display text-2xl font-medium text-white"><?= e(t('contact.speak_now')) ?></h2>
                         <dl class="mt-6 space-y-5 text-sm">
                             <div>
-                                <dt class="text-xs uppercase tracking-wider text-stone-500"><?= e(t('contact.telephone')) ?></dt>
+                                <dt class="text-xs uppercase tracking-wider text-stone-400"><?= e(t('contact.telephone')) ?></dt>
                                 <dd class="mt-1">
                                     <a href="tel:<?= e(site('phone_href')) ?>" class="font-display text-2xl text-white transition-colors hover:text-sand-300">
                                         <?= e(site('phone')) ?>
@@ -191,17 +128,19 @@ page(
                                 </dd>
                             </div>
                             <div>
-                                <dt class="text-xs uppercase tracking-wider text-stone-500"><?= e(t('contact.email')) ?></dt>
+                                <dt class="text-xs uppercase tracking-wider text-stone-400"><?= e(t('contact.email')) ?></dt>
                                 <dd class="mt-1">
                                     <a href="mailto:<?= e(site('email')) ?>" class="text-base text-white transition-colors hover:text-sand-300">
                                         <?= e(site('email')) ?>
                                     </a>
                                 </dd>
                             </div>
-                            <div>
-                                <dt class="text-xs uppercase tracking-wider text-stone-500"><?= e(t('contact.registration')) ?></dt>
-                                <dd class="mt-1 text-base text-white"><?= e(t('contact.reg_no', ['reg' => site('reg')])) ?></dd>
-                            </div>
+                            <?php if ((string) site('reg') !== ''): ?>
+                                <div>
+                                    <dt class="text-xs uppercase tracking-wider text-stone-400"><?= e(t('contact.registration')) ?></dt>
+                                    <dd class="mt-1 text-base text-white"><?= e(t('contact.reg_no', ['reg' => site('reg')])) ?></dd>
+                                </div>
+                            <?php endif; ?>
                         </dl>
                     </div>
 
@@ -215,11 +154,11 @@ page(
                                 <address class="mt-3 text-sm not-italic leading-relaxed text-stone-600">
                                     <?= e(implode(', ', $office['lines'])) ?>
                                 </address>
-                                <p class="mt-3 text-sm">
+                                <p class="mt-2 text-sm">
                                     <a href="tel:<?= e(str_replace(' ', '', $office['phone'])) ?>"
-                                       class="font-medium text-brand-700 hover:underline"><?= e($office['phone']) ?></a>
+                                       class="inline-block py-1 font-medium text-brand-700 hover:underline"><?= e($office['phone']) ?></a>
                                 </p>
-                                <p class="mt-2 text-xs text-stone-500"><?= e($office['hours']) ?></p>
+                                <p class="mt-1 text-xs text-stone-600"><?= e($office['hours']) ?></p>
                             </li>
                         <?php endforeach; ?>
                     </ul>
@@ -235,15 +174,35 @@ page(
                     <?= e(t('contact.find_lede')) ?>
                 </p>
 
-                <div class="mt-8 overflow-hidden rounded-2xl ring-1 ring-stone-200">
-                    <!-- Placeholder: swap for the client's Google Maps embed before launch. -->
-                    <iframe
-                        title="Map showing the Limassol office"
-                        class="h-[380px] w-full border-0"
-                        loading="lazy"
-                        referrerpolicy="no-referrer-when-downgrade"
-                        src="https://www.openstreetmap.org/export/embed.html?bbox=33.0250%2C34.6880%2C33.0650%2C34.7080&layer=mapnik&marker=34.6980%2C33.0450"></iframe>
+                <!-- Placeholder position: set the real one before launch. The map
+                     belongs to OpenStreetMap, which sees the visitor's address,
+                     so it loads only when asked for. -->
+                <div class="relative mt-8 flex min-h-[22rem] items-center justify-center overflow-hidden rounded-2xl bg-sand-100 px-6 py-12 text-center ring-1 ring-sand-200"
+                     data-map="https://www.openstreetmap.org/export/embed.html?bbox=33.0250%2C34.6880%2C33.0650%2C34.7080&amp;layer=mapnik&amp;marker=34.6980%2C33.0450"
+                     data-map-title="<?= e(t('contact.map_title')) ?>">
+                    <div class="max-w-md">
+                        <svg class="mx-auto h-8 w-8 text-brand-700" fill="none" stroke="currentColor" stroke-width="1.4" viewBox="0 0 24 24" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M15 10.5a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" />
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 10.5c0 7.142-7.5 11.25-7.5 11.25S4.5 17.642 4.5 10.5a7.5 7.5 0 1 1 15 0Z" />
+                        </svg>
+                        <address class="mt-4 font-display text-xl not-italic leading-relaxed text-stone-900"><?= e(implode(', ', site('address'))) ?></address>
+                        <button type="button"
+                                class="js-only mt-6 inline-flex rounded-full bg-stone-900 px-7 py-3.5 text-sm font-semibold text-white transition-colors hover:bg-brand-700">
+                            <?= e(t('contact.map_show')) ?>
+                        </button>
+                        <p class="js-only mt-4 text-xs leading-relaxed text-stone-700"><?= e(t('contact.map_notice')) ?></p>
+                    </div>
                 </div>
+                <p class="mt-4 text-sm">
+                    <a href="https://www.google.com/maps/dir/?api=1&amp;destination=<?= e(rawurlencode(implode(', ', site('address')) . ', Cyprus')) ?>"
+                       rel="noopener" target="_blank"
+                       class="inline-flex items-center gap-2 py-2 font-medium text-brand-700 hover:underline">
+                        <?= e(t('contact.directions')) ?>
+                        <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M7 17 17 7M9 7h8v8" />
+                        </svg>
+                    </a>
+                </p>
             </div>
         </section>
         <?php

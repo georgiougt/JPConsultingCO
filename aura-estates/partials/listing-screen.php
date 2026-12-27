@@ -35,28 +35,19 @@ $copy = $intent === 'rent'
         'meta'    => t('sale.meta'),
       ];
 
-// A filtered view is a slice of this page, not a page of its own: it would
-// compete with the register for the same term and win nothing. The canonical
-// already points here; noindex,follow stops the slice being indexed while
-// still letting the crawler through to the listings it links.
-$isFiltered = $filters['page'] > 1
-    || ($filters['sort'] ?? 'newest') !== 'newest'
-    || (bool) array_filter(
-        $filters,
-        static fn ($value, string $key): bool => !in_array($key, ['intent', 'sort', 'page'], true)
-            && $value !== null
-            && $value !== '',
-        ARRAY_FILTER_USE_BOTH
-    );
+// A filtered view is a slice of this page, not a page of its own: it stays out
+// of the index and points here. Page two and on stand for themselves.
+['canonical' => $canonical, 'robots' => $robots]
+    = register_indexing($intent === 'rent' ? '/for-rent' : '/for-sale', ['page' => $result['page']] + $filters);
 
 page(
     [
-        'title'       => $copy['head'] . ' — ' . site('name'),
+        'title'       => page_title($copy['head']),
         'description' => $copy['meta'],
         'header'      => 'solid',
-        'canonical'   => $intent === 'rent' ? '/for-rent' : '/for-sale',
+        'canonical'   => $canonical,
         'image'       => $copy['image'],
-        'robots'      => $isFiltered ? 'noindex, follow' : '',
+        'robots'      => $robots,
         'schema'      => [
             collection_page_schema(
                 $copy['title'],
@@ -78,7 +69,7 @@ page(
             'image'   => $copy['image'],
         ]);
         ?>
-        <section class="border-b border-stone-200 bg-white py-8">
+        <section class="border-b border-stone-200 bg-white py-5 sm:py-8">
             <div class="mx-auto max-w-7xl px-5 sm:px-8 lg:px-12">
                 <?php render(__DIR__ . '/search.php', [
                     'search'  => $search,
@@ -93,9 +84,9 @@ page(
         $guides = $intent === 'sale' ? locations_published() : [];
         if ($guides):
             ?>
-            <section class="border-b border-stone-200 bg-white pb-8">
+            <section class="border-b border-stone-200 bg-white py-6">
                 <div class="mx-auto flex max-w-7xl flex-wrap items-center gap-3 px-5 sm:px-8 lg:px-12">
-                    <span class="text-xs font-semibold uppercase tracking-wider text-stone-500"><?= e(t('register.guides')) ?></span>
+                    <span class="text-xs font-semibold uppercase tracking-wider text-stone-600"><?= e(t('register.guides')) ?></span>
                     <?php foreach ($guides as $guide): ?>
                         <a href="<?= e(location_url($guide)) ?>"
                            class="rounded-full border border-stone-300 px-4 py-2 text-sm font-medium text-stone-700 transition-colors hover:border-brand-600 hover:text-brand-700">

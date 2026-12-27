@@ -55,22 +55,27 @@ if (!function_exists('location_stats')) {
     /**
      * The figures shown on a district page, read from the register rather than
      * typed in — so they cannot drift out of date as stock turns over.
+     *
+     * 'total' and 'to_rent' are what is on the market (property_on_market_sql).
+     * The prices are asking prices: not those of sold or reserved homes, and
+     * 0 when no listing gives one.
      */
     function location_stats(string $district): array
     {
         $stmt = db()->prepare(
             "SELECT COUNT(*) AS total,
-                    MIN(price) AS low,
-                    MAX(price) AS high,
-                    AVG(CASE WHEN covered > 0 THEN price * 1.0 / covered END) AS per_m2
-             FROM properties
-             WHERE district = ? AND intent = 'sale' AND status <> 'draft'"
+                    MIN(asking) AS low,
+                    MAX(asking) AS high,
+                    AVG(CASE WHEN covered > 0 THEN asking * 1.0 / covered END) AS per_m2
+             FROM (SELECT covered, CASE WHEN status = 'published' AND price > 0 THEN price END AS asking
+                   FROM properties
+                   WHERE district = ? AND intent = 'sale' AND " . property_on_market_sql() . ')'
         );
         $stmt->execute([$district]);
         $row = $stmt->fetch() ?: [];
 
         $rent = db()->prepare(
-            "SELECT COUNT(*) FROM properties WHERE district = ? AND intent = 'rent' AND status <> 'draft'"
+            "SELECT COUNT(*) FROM properties WHERE district = ? AND intent = 'rent' AND " . property_on_market_sql()
         );
         $rent->execute([$district]);
 
@@ -94,7 +99,7 @@ if (!function_exists('location_area_counts')) {
         $stmt = db()->prepare(
             "SELECT area, COUNT(*) AS total
              FROM properties
-             WHERE district = ? AND intent = 'sale' AND status <> 'draft'
+             WHERE district = ? AND intent = 'sale' AND " . property_on_market_sql() . "
              GROUP BY area
              ORDER BY total DESC, area"
         );
@@ -110,6 +115,25 @@ if (!function_exists('location_area_counts')) {
         }
 
         return $rows;
+    }
+}
+
+if (!function_exists('locations_ensure')) {
+    /** An empty draft for every district that has no guide yet, to be written. */
+    function locations_ensure(): void
+    {
+        $have  = db()->query('SELECT district FROM locations')->fetchAll(PDO::FETCH_COLUMN);
+        $order = 0;
+        foreach ((require __DIR__ . '/../data/search.php')['districts'] as $key => $district) {
+            $order++;
+            if (in_array($key, $have, true)) {
+                continue;
+            }
+            db()->prepare(
+                "INSERT OR IGNORE INTO locations (district, slug, title, status, sort_order, created_at, updated_at)
+                 VALUES (?, ?, ?, 'draft', ?, ?, ?)"
+            )->execute([$key, $key, 'Property for sale in ' . $district['label'], $order, now(), now()]);
+        }
     }
 }
 

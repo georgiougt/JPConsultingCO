@@ -3,7 +3,8 @@
  * Seed the database with the placeholder register.
  *
  * Run: php bin/seed.php [--fresh]
- * --fresh empties the tables first. All content here is illustrative and is
+ * --fresh first deletes every property and article, with their photographs and
+ * translations. All content here is illustrative and is
  * meant to be replaced through the admin panel.
  */
 
@@ -21,8 +22,14 @@ require __DIR__ . '/../src/bootstrap.php';
 $fresh = in_array('--fresh', $argv, true);
 
 if ($fresh) {
-    db()->exec('DELETE FROM properties');
-    db()->exec('DELETE FROM posts');
+    // Through the repositories, so that nothing is left to attach itself to the
+    // new records: ids start again from 1.
+    foreach (db()->query('SELECT id FROM properties')->fetchAll(PDO::FETCH_COLUMN) as $id) {
+        property_delete((int) $id);
+    }
+    foreach (db()->query('SELECT id FROM posts')->fetchAll(PDO::FETCH_COLUMN) as $id) {
+        post_delete((int) $id);
+    }
     db()->exec("DELETE FROM sqlite_sequence WHERE name IN ('properties', 'posts')");
     echo "Cleared properties and posts.\n";
 }
@@ -73,7 +80,7 @@ $properties = [
         'district' => 'paphos', 'area' => 'coral-bay', 'type' => 'villa',
         'price' => 1980000, 'beds' => 4, 'baths' => 3, 'covered' => 320, 'plot' => 960,
         'year_built' => 2020, 'condition' => 'resale', 'featured' => 0,
-        'badges' => ['Sea View', 'Rental Yield 5.2%'],
+        'badges' => ['Sea View', 'Courtyard'],
         'image' => 'https://images.pexels.com/photos/1029599/pexels-photo-1029599.jpeg',
         'blurb' => 'Shaded courtyard villa a short walk from the Blue Flag beaches of Coral Bay.',
         'description' => "A courtyard villa four streets back from Coral Bay beach, arranged around a shaded central atrium that keeps the living space cool through August without air conditioning.\n\nThe house has a documented short-let history and is one of the few properties in this file sold with its forward bookings in place.",
@@ -180,7 +187,7 @@ $posts = [
         'category' => 'Market update',
         'image'    => 'https://images.pexels.com/photos/2119713/pexels-photo-2119713.jpeg',
         'excerpt'  => 'Transaction volumes, where the demand is coming from, and the two districts that behaved differently from the rest.',
-        'body'     => "Every quarter we are asked the same question by clients who are watching from abroad: is now a reasonable time to buy in Cyprus? The honest answer is that the market has not moved as one for three years, and averages across the island hide more than they reveal.\n\n## Volumes against prices\n\nSales volumes and prices have not moved together. Volume is the more honest signal in a market this size, because a handful of large marina transactions can lift an average price without telling you anything about liquidity.\n\n## Limassol and Paphos diverged\n\nThe two coastal districts that dominate our own file behaved differently. Limassol is dominated by new-build apartments and the buyer is often relocating for work. Paphos is more villa-led and more discretionary, so it is slower to move in both directions.\n\n> The useful question is not whether the island is up or down, but whether the specific street you are buying on has stock coming.\n\n## What we tell clients\n\nBuy the location and the title, not the forecast. A property with clean deeds in a street that cannot be built out will hold its value through a soft patch; one bought on a projected yield will not.\n\nAll figures we quote in consultations are sourced from the Department of Lands and Surveys and are current to the previous quarter.",
+        'body'     => "Every quarter we are asked the same question by clients who are watching from abroad: is now a reasonable time to buy in Cyprus? The honest answer is that the market has not moved as one for three years, and averages across the island hide more than they reveal.\n\n## Volumes against prices\n\nSales volumes and prices have not moved together. Volume is the more honest signal in a market this size, because a handful of large marina transactions can lift an average price without telling you anything about liquidity.\n\n## Limassol and Paphos diverged\n\nThe two busiest coastal districts behaved differently. Limassol is dominated by new-build apartments and the buyer is often relocating for work. Paphos is more villa-led and more discretionary, so it is slower to move in both directions.\n\n> The useful question is not whether the island is up or down, but whether the specific street you are buying on has stock coming.\n\n## What we tell clients\n\nBuy the location and the title, not the forecast. A property with clean deeds in a street that cannot be built out is easier to sell again in a soft patch than one bought on a projected yield.",
     ],
     [
         'title'    => 'Permanent residency by investment: how the process really runs',
@@ -200,22 +207,22 @@ $posts = [
         'title'    => 'Limassol Marina, five years on',
         'category' => 'Locations',
         'image'    => 'https://images.pexels.com/photos/1732414/pexels-photo-1732414.jpeg',
-        'excerpt'  => 'The berths, the service charges, and what resale values have done since the last towers were delivered.',
-        'body'     => "The marina has settled into something more like a neighbourhood than a development, which changes how we advise on it.\n\n## Berths trade separately in practice\n\nA berth attached to a title is a materially different asset from a berth licensed annually. Both exist in the marina and buyers routinely conflate them.\n\n## Service charges\n\nService charges here are high by Cyprus standards and low by comparable Mediterranean marina standards. What matters is what they cover — in several buildings they include the residents' club, in others they do not.\n\n## Resale\n\nFrontline units with unobstructed harbour outlooks have held their pricing. Interior units have been more variable, and the spread between the two has widened rather than narrowed.",
+        'excerpt'  => 'The berths, the service charges, and what to look at when you compare one unit with another.',
+        'body'     => "The marina has settled into something more like a neighbourhood than a development, which changes how we advise on it.\n\n## Berths trade separately in practice\n\nA berth attached to a title is a materially different asset from a berth licensed annually. Both exist in the marina and buyers routinely conflate them.\n\n## Service charges\n\nService charges here are high by Cyprus standards and low by comparable Mediterranean marina standards. What matters is what they cover — in several buildings they include the residents' club, in others they do not.\n\n## Resale\n\nA frontline unit with an unobstructed harbour outlook and an interior unit are different purchases, even in the same building. Compare like with like, and ask what could be built in front.",
     ],
     [
         'title'    => 'Title deeds: the question to ask before anything else',
         'category' => 'Guides',
         'image'    => 'https://images.pexels.com/photos/1029599/pexels-photo-1029599.jpeg',
         'excerpt'  => 'Cyprus has a long history of properties sold before their deeds were separated. Here is how to establish where a property stands.',
-        'body'     => "The single most useful question a buyer can ask about a Cyprus property is whether a separate title deed exists for that specific unit, in the seller's name, today.\n\n## Why it is not a formality\n\nA property can be legally sold, occupied and mortgaged while its title remains part of a parent deed. That is not necessarily a problem, but it changes what you are buying and how quickly you can resell.\n\n## Establishing the position\n\nA search at the Department of Lands and Surveys establishes the position in a matter of days. We run one on every property we take onto our file, and we tell buyers the result whether or not it helps the sale.\n\n## Encumbrances\n\nThe same search reveals mortgages and memos registered against the property. A developer-level mortgage over a parent title is the case that most often surprises buyers late in a transaction.",
+        'body'     => "The single most useful question a buyer can ask about a Cyprus property is whether a separate title deed exists for that specific unit, in the seller's name, today.\n\n## Why it is not a formality\n\nA property can be legally sold, occupied and mortgaged while its title remains part of a parent deed. That is not necessarily a problem, but it changes what you are buying and how quickly you can resell.\n\n## Establishing the position\n\nA search at the Department of Lands and Surveys establishes the position. Ask your advocate to run one before you sign or pay anything, and ask to see the result.\n\n## Encumbrances\n\nThe same search reveals mortgages and memos registered against the property. A developer-level mortgage over a parent title is the case that most often surprises buyers late in a transaction.",
     ],
     [
         'title'    => 'What €1 million buys across the four coastal districts',
         'category' => 'Market update',
         'image'    => 'https://images.pexels.com/photos/2062426/pexels-photo-2062426.jpeg',
         'excerpt'  => 'The same budget, priced against Limassol, Paphos, Larnaca and Famagusta — and why the gap is wider than buyers expect.',
-        'body'     => "A fixed budget is the clearest way to show how differently the coastal districts price. The comparison below reflects stock we have transacted or inspected, not asking prices.\n\n## Limassol\n\nThe most expensive district by a wide margin. At this budget the realistic target is an apartment rather than a villa, and frontline is out of reach.\n\n## Paphos\n\nThe same budget buys a detached villa with a pool and a plot, usually a short drive rather than a walk from the sea.\n\n## Larnaca\n\nHistorically the value district, and the one that has moved most in the last two years as the airport corridor developed.\n\n## Famagusta\n\nSeasonal in character. Strong summer letting, quieter in winter, and priced accordingly.\n\n> Buyers who fix on a district before a budget usually end up compromising on the house. Buyers who do it the other way round rarely do.",
+        'body'     => "A fixed budget is the clearest way to show how differently the coastal districts price. The comparison below is a general guide, not a valuation of any one property.\n\n## Limassol\n\nThe most expensive district by a wide margin. At this budget the realistic target is an apartment rather than a villa, and frontline is out of reach.\n\n## Paphos\n\nThe same budget buys a detached villa with a pool and a plot, usually a short drive rather than a walk from the sea.\n\n## Larnaca\n\nHistorically the value district, and the one that has moved most in the last two years as the airport corridor developed.\n\n## Famagusta\n\nSeasonal in character. Strong summer letting, quieter in winter, and priced accordingly.\n\n> Buyers who fix on a district before a budget usually end up compromising on the house. Buyers who do it the other way round rarely do.",
     ],
 ];
 
@@ -239,7 +246,10 @@ foreach ($posts as $post) {
     $postCount++;
 }
 
-auth_password_hash(); // materialise the default admin password on first run
+$first = auth_password_is_first(); // makes the first admin password if there is none
 
 echo "Seeded {$inserted} properties and {$postCount} posts.\n";
-echo 'Admin: ' . rtrim(base_url(), '/') . "/admin/  —  password: " . AUTH_DEFAULT_PASSWORD . "\n";
+echo $first
+    ? 'Admin: /admin/ — the first password is in ' . realpath(auth_first_password_file()) . "\n"
+        . "(PHP's dev server on this machine also accepts \"" . AUTH_DEFAULT_PASSWORD . "\" until it is changed.)\n"
+    : "Admin: /admin/ — the password was changed in the panel and is kept.\n";
