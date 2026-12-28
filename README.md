@@ -46,12 +46,15 @@ URLs (`/for-sale`, `/about`); without it those paths fall through to the wrong
 file. The other three directions are single pages and do not care.
 
 Then open `http://localhost:8080/aura-estates/`, `/neighbourhood-guide/`,
-`/elysian-cyprus/` or `/auraglass-cyprus/`. Each direction can also be served on
-its own root:
+`/elysian-cyprus/` or `/auraglass-cyprus/`.
+
+To show the admin panel, fill it with the demo listings first and allow full-size
+photographs (PHP's own limit is 2 MB). Then open
+`http://localhost:8080/aura-estates/admin/`; the password is `changeme-now`.
 
 ```bash
-php -S localhost:8001 -t aura-estates ../router.php   # Direction 1
-php -S localhost:8004 -t auraglass-cyprus             # Direction 4
+php aura-estates/bin/seed.php && php aura-estates/bin/seed-locations.php && php aura-estates/bin/seed-translations.php
+php -d upload_max_filesize=20M -d post_max_size=100M -S localhost:8080 -t . router.php
 ```
 
 In production Apache or LiteSpeed reads `aura-estates/.htaccess`, which does the
