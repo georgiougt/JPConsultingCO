@@ -13,10 +13,9 @@ on:
     branches: [main]
   workflow_dispatch:
 
+# Read only by default; the deploy job alone may publish.
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 # One deployment at a time; a newer push waits rather than cancelling a
 # deployment half-way through.
@@ -27,6 +26,9 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: read # configure-pages looks the site up
     steps:
       - uses: actions/checkout@v4
 
@@ -60,6 +62,9 @@ jobs:
   deploy:
     needs: build
     runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}

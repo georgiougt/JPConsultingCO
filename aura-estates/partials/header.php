@@ -9,7 +9,22 @@
 $variant = $variant ?? 'solid';
 $solid   = $variant === 'solid';
 $here    = current_path();
+
+// Switching language keeps the filters. Only on the pages that have any: a
+// ?sent=1 or a campaign tag has no business on another address.
+$query = in_array($here, ['/for-sale', '/for-rent', '/blog'], true)
+    ? (string) parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_QUERY)
+    : '';
+// A page that does not exist does not exist in Greek either: offer the homepage.
+$missing   = http_response_code() === 404;
+$languages = array_map(
+    static fn (array $option): array => [
+        'href' => $missing ? url('/', $option['code']) : $option['href'] . ($query !== '' ? '?' . $query : ''),
+    ] + $option,
+    locale_switch_links()
+);
 ?>
+<a href="#top" class="skip-link"><?= e(t('nav.skip')) ?></a>
 <header id="site-header"
         class="fixed inset-x-0 top-0 z-50 transition-all duration-400 ease-out"
         data-variant="<?= e($variant) ?>"
@@ -20,7 +35,7 @@ $here    = current_path();
         <a href="<?= e(url('/')) ?>" class="group flex shrink-0 items-baseline gap-2 whitespace-nowrap">
             <span class="font-display text-2xl font-semibold tracking-tight text-white transition-colors duration-400"
                   data-ink>JP</span>
-            <span class="text-[0.65rem] uppercase tracking-widest text-white/70 transition-colors duration-400"
+            <span class="text-[0.65rem] uppercase tracking-wider text-white/80 min-[390px]:tracking-widest transition-colors duration-400"
                   data-ink-muted>Consulting Co</span>
         </a>
 
@@ -33,7 +48,7 @@ $here    = current_path();
                    data-ink-nav
                    <?= $active ? 'data-nav-active aria-current="page"' : '' ?>>
                     <?= e($link['label']) ?>
-                    <span class="absolute -bottom-1.5 left-0 h-px bg-brand-600 transition-all duration-300 <?= $active ? 'w-full' : 'w-0 group-hover:w-full' ?>"></span>
+                    <span class="absolute -bottom-1.5 left-0 h-px bg-brand-500 transition-all duration-300 <?= $active ? 'w-full' : 'w-0 group-hover:w-full' ?>"></span>
                 </a>
             <?php endforeach; ?>
         </nav>
@@ -58,7 +73,7 @@ $here    = current_path();
                 </button>
                 <ul id="lang-menu"
                     class="absolute right-0 top-full mt-2 hidden w-40 overflow-hidden rounded-xl bg-white py-1 shadow-xl ring-1 ring-stone-200">
-                    <?php foreach (locale_switch_links() as $option): ?>
+                    <?php foreach ($languages as $option): ?>
                         <li>
                             <a href="<?= e($option['href']) ?>"
                                hreflang="<?= e($option['code']) ?>"
@@ -77,7 +92,7 @@ $here    = current_path();
                data-ink-nav><?= e(site('phone')) ?></a>
 
             <a href="<?= e(url('/contact')) ?>"
-               class="whitespace-nowrap rounded-full bg-brand-600 px-4 py-2.5 text-xs font-semibold text-white shadow-lg shadow-brand-600/20 transition-all duration-300 hover:bg-brand-700 hover:shadow-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 focus-visible:ring-offset-2 sm:px-5 sm:text-sm">
+               class="whitespace-nowrap rounded-full bg-brand-600 px-4 py-2.5 text-xs font-semibold text-white shadow-lg shadow-brand-600/20 transition-all duration-300 hover:bg-brand-700 hover:shadow-xl sm:px-5 sm:text-sm">
                 <span class="sm:hidden"><?= e(t('nav.enquire')) ?></span>
                 <span class="hidden sm:inline"><?= e(t('nav.book')) ?></span>
             </a>
@@ -85,7 +100,7 @@ $here    = current_path();
             <!-- Mobile menu toggle -->
             <button type="button"
                     id="nav-toggle"
-                    class="flex h-10 w-10 items-center justify-center rounded-full border border-white/30 text-white transition-colors duration-300 lg:hidden"
+                    class="flex h-11 w-11 items-center justify-center rounded-full border border-white/30 text-white transition-colors duration-300 lg:hidden"
                     data-ink-button
                     aria-expanded="false"
                     aria-controls="mobile-nav">
@@ -99,7 +114,7 @@ $here    = current_path();
 
     <!-- Mobile drawer -->
     <nav id="mobile-nav"
-         class="hidden border-t border-stone-200 bg-stone-50 px-5 py-4 lg:hidden"
+         class="hidden border-t border-stone-200 bg-stone-50 px-5 py-4 lg:!hidden"
          aria-label="<?= e(t('nav.mobile')) ?>">
         <ul class="space-y-1">
             <?php foreach ($navLinks as $link): ?>
@@ -119,7 +134,7 @@ $here    = current_path();
                     <?= e(t('nav.language')) ?>
                 </p>
                 <ul class="flex flex-wrap gap-2 px-3 pt-1">
-                    <?php foreach (locale_switch_links() as $option): ?>
+                    <?php foreach ($languages as $option): ?>
                         <li>
                             <a href="<?= e($option['href']) ?>"
                                hreflang="<?= e($option['code']) ?>"

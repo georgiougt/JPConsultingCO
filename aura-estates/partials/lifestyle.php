@@ -9,21 +9,11 @@
         <div class="grid items-center gap-14 lg:grid-cols-2 lg:gap-20">
 
             <!-- Imagery -->
-            <div class="relative">
-                <div class="overflow-hidden rounded-3xl">
-                    <img src="<?= e(pexels('https://images.pexels.com/photos/6190823/pexels-photo-6190823.jpeg', 1100, 1300)) ?>"
-                         alt="<?= e(t('lifestyle.alt')) ?>"
-                         loading="lazy"
-                         class="aspect-[4/5] w-full object-cover transition-transform duration-600 hover:scale-105">
-                </div>
-
-                <!-- Floating credential card -->
-                <div class="absolute -bottom-8 right-4 hidden w-64 rounded-2xl bg-white p-6 shadow-xl shadow-stone-900/10 ring-1 ring-stone-200/70 sm:block lg:-right-10">
-                    <p class="font-display text-3xl font-semibold text-stone-900">12.5%</p>
-                    <p class="mt-1 text-sm leading-snug text-stone-600">
-                        <?= e(t('lifestyle.tax')) ?>
-                    </p>
-                </div>
+            <div class="overflow-hidden rounded-3xl">
+                <img src="<?= e(pexels('https://images.pexels.com/photos/6190823/pexels-photo-6190823.jpeg', 1100, 1300)) ?>"
+                     alt="<?= e(t('lifestyle.alt')) ?>"
+                     loading="lazy"
+                     class="aspect-[4/5] w-full object-cover transition-transform duration-600 hover:scale-105">
             </div>
 
             <!-- Copy + perks -->

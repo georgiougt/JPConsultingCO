@@ -9,7 +9,10 @@ declare(strict_types=1);
 require_once __DIR__ . '/errors.php';
 install_error_handling();
 
-require_once __DIR__ . '/../../shared/helpers.php';
+// Enquiry times, publication dates and the inbox are all read in Cyprus.
+date_default_timezone_set('Asia/Nicosia');
+
+require_once __DIR__ . '/helpers.php';
 require_once __DIR__ . '/i18n.php';
 require_once __DIR__ . '/url.php';
 require_once __DIR__ . '/seo.php';

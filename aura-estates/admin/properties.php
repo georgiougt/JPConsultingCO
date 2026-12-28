@@ -9,27 +9,28 @@ require __DIR__ . '/partials/layout.php';
 auth_require();
 
 // Deletions arrive as a POST from the row's own form.
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    csrf_verify();
+$problem = admin_post_problem(false);
 
-    $id       = (int) ($_POST['id'] ?? 0);
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && $problem === '') {
+    $id       = (int) input_string($_POST, 'id');
     $property = $id > 0 ? property_find($id) : null;
 
     if ($property && ($_POST['action'] ?? '') === 'delete') {
-        upload_delete($property['image']);
         property_delete($id);
         flash('Deleted ' . $property['ref'] . ' — ' . $property['title'] . '.');
     } elseif ($property && ($_POST['action'] ?? '') === 'toggle-featured') {
-        property_save(['featured' => $property['featured'] ? 0 : 1] + $property, $id);
+        // Only the star: writing the whole record back would undo an edit being saved meanwhile.
+        db()->prepare('UPDATE properties SET featured = ?, updated_at = ? WHERE id = ?')
+            ->execute([$property['featured'] ? 0 : 1, now(), $id]);
         flash($property['featured']
             ? $property['ref'] . ' removed from the featured collection.'
             : $property['ref'] . ' added to the featured collection.');
     }
 
     $query = http_build_query(array_filter([
-        'intent' => $_POST['r_intent'] ?? '',
-        'status' => $_POST['r_status'] ?? '',
-        'q'      => $_POST['r_q'] ?? '',
+        'intent' => input_string($_POST, 'r_intent'),
+        'status' => input_string($_POST, 'r_status'),
+        'q'      => input_string($_POST, 'r_q'),
     ]));
     redirect('/admin/properties' . ($query !== '' ? '?' . $query : ''));
 }
@@ -40,8 +41,8 @@ $filters = property_filters_from_request([
     'sort'      => $_GET['sort'] ?? 'newest',
     'page'      => $_GET['page'] ?? 1,
 ]);
-$filters['status'] = in_array($_GET['status'] ?? '', array_keys(property_status_labels()), true)
-    ? $_GET['status']
+$filters['status'] = isset(property_status_labels()[input_string($_GET, 'status')])
+    ? input_string($_GET, 'status')
     : null;
 
 $result       = properties_search($filters, 20, false);
@@ -54,10 +55,11 @@ admin_page(
         'lede'    => $result['total'] . ' ' . ($result['total'] === 1 ? 'property' : 'properties') . ' on the register.',
         'actions' => '<a href="' . e(url('/admin/property-form.php')) . '" class="rounded-full bg-brand-600 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-brand-700">Add a property</a>',
     ],
-    static function () use ($result, $filters, $statusLabels): void {
-        $intent = $_GET['intent'] ?? '';
-        $status = $_GET['status'] ?? '';
-        $q      = $_GET['q'] ?? '';
+    static function () use ($result, $filters, $statusLabels, $problem): void {
+        $intent = input_string($_GET, 'intent');
+        $status = input_string($_GET, 'status');
+        $q      = input_string($_GET, 'q');
+        admin_problem_box($problem);
         ?>
         <!-- Filter bar -->
         <form method="get" class="mb-6 flex flex-wrap items-end gap-3 rounded-2xl bg-white p-5 ring-1 ring-stone-200">
@@ -127,9 +129,9 @@ admin_page(
                                                         <?= csrf_field() ?>
                                                         <input type="hidden" name="action" value="toggle-featured">
                                                         <input type="hidden" name="id" value="<?= (int) $property['id'] ?>">
-                                                        <input type="hidden" name="r_intent" value="<?= e((string) ($_GET['intent'] ?? '')) ?>">
-                                                        <input type="hidden" name="r_status" value="<?= e((string) ($_GET['status'] ?? '')) ?>">
-                                                        <input type="hidden" name="r_q" value="<?= e((string) ($_GET['q'] ?? '')) ?>">
+                                                        <input type="hidden" name="r_intent" value="<?= e($intent) ?>">
+                                                        <input type="hidden" name="r_status" value="<?= e($status) ?>">
+                                                        <input type="hidden" name="r_q" value="<?= e($q) ?>">
                                                         <button type="submit"
                                                                 class="text-base transition-colors <?= $property['featured'] ? 'text-brand-600 hover:text-stone-400' : 'text-stone-300 hover:text-brand-600' ?>"
                                                                 title="<?= $property['featured'] ? 'Remove from the featured collection' : 'Add to the featured collection' ?>">
@@ -164,8 +166,10 @@ admin_page(
                                         </span>
                                     </td>
                                     <td class="whitespace-nowrap px-5 py-3 text-right">
-                                        <a href="<?= e(property_url($property)) ?>" target="_blank" rel="noopener"
-                                           class="px-2 text-xs font-semibold uppercase tracking-wider text-stone-500 hover:text-brand-700">View</a>
+                                        <?php if ($property['status'] !== 'draft'): ?>
+                                            <a href="<?= e(property_url($property)) ?>" target="_blank" rel="noopener"
+                                               class="px-2 text-xs font-semibold uppercase tracking-wider text-stone-500 hover:text-brand-700">View</a>
+                                        <?php endif; ?>
                                         <a href="<?= e(url('/admin/property-form.php')) ?>?id=<?= (int) $property['id'] ?>"
                                            class="px-2 text-xs font-semibold uppercase tracking-wider text-brand-700 hover:underline">Edit</a>
 
@@ -174,9 +178,9 @@ admin_page(
                                             <?= csrf_field() ?>
                                             <input type="hidden" name="action" value="delete">
                                             <input type="hidden" name="id" value="<?= (int) $property['id'] ?>">
-                                            <input type="hidden" name="r_intent" value="<?= e((string) ($_GET['intent'] ?? '')) ?>">
-                                            <input type="hidden" name="r_status" value="<?= e((string) ($_GET['status'] ?? '')) ?>">
-                                            <input type="hidden" name="r_q" value="<?= e((string) ($_GET['q'] ?? '')) ?>">
+                                            <input type="hidden" name="r_intent" value="<?= e($intent) ?>">
+                                            <input type="hidden" name="r_status" value="<?= e($status) ?>">
+                                            <input type="hidden" name="r_q" value="<?= e($q) ?>">
                                             <button type="submit" class="px-2 text-xs font-semibold uppercase tracking-wider text-red-700 hover:underline">
                                                 Delete
                                             </button>

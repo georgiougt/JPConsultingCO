@@ -21,15 +21,35 @@ $canonicalUrl = absolute_url($canonical ?? current_path());
 $shareImage   = absolute_image($ogImage ?? default_share_image(), 1200, 630);
 $metaText     = $description !== ''
     ? $description
-    : 'JP Consulting Co — beachfront villas, marina penthouses and private estates across Limassol and Paphos.';
+    : t('home.description');
+
+// A missing page has no address worth declaring and no translations.
+$isError = http_response_code() === 404;
+
+// The typefaces this language's first screen needs; the rest load on demand.
+$fonts = [
+    'en' => ['playfair-display-latin-wght-normal', 'inter-latin-wght-normal'],
+    'ru' => ['playfair-display-cyrillic-wght-normal', 'inter-cyrillic-wght-normal', 'inter-latin-wght-normal'],
+    'el' => ['noto-serif-display-greek-wght-normal', 'inter-greek-wght-normal', 'inter-latin-wght-normal'],
+][current_locale()] ?? [];
 ?>
 <!DOCTYPE html>
 <html lang="<?= e(locales()[current_locale()]['hreflang']) ?>" class="scroll-smooth">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <!-- .js switches on whatever only works with a script. If app.js has not
+         run by the time the page is ready, it is taken off again and the page
+         shows everything. -->
+    <script>
+        document.documentElement.classList.add('js');
+        document.addEventListener('DOMContentLoaded', function () {
+            if (!window.jpReady) { document.documentElement.classList.remove('js'); }
+        });
+    </script>
     <title><?= e($pageTitle) ?></title>
     <meta name="description" content="<?= e($metaText) ?>">
+<?php if (!$isError): ?>
     <link rel="canonical" href="<?= e($canonicalUrl) ?>">
 
     <!-- Language versions. The set must be reciprocal and must include a self-
@@ -37,6 +57,7 @@ $metaText     = $description !== ''
 <?php foreach (locale_alternates($canonical ?? current_path()) as $alternate): ?>
     <link rel="alternate" hreflang="<?= e($alternate['hreflang']) ?>" href="<?= e($alternate['href']) ?>">
 <?php endforeach; ?>
+<?php endif; ?>
 <?php if ($robots !== ''): ?>
     <meta name="robots" content="<?= e($robots) ?>">
 <?php else: ?>
@@ -56,7 +77,9 @@ $metaText     = $description !== ''
 <?php endforeach; ?>
     <meta property="og:title" content="<?= e($pageTitle) ?>">
     <meta property="og:description" content="<?= e($metaText) ?>">
+<?php if (!$isError): ?>
     <meta property="og:url" content="<?= e($canonicalUrl) ?>">
+<?php endif; ?>
     <meta property="og:image" content="<?= e($shareImage) ?>">
     <meta property="og:image:width" content="1200">
     <meta property="og:image:height" content="630">
@@ -66,9 +89,15 @@ $metaText     = $description !== ''
     <meta name="twitter:description" content="<?= e($metaText) ?>">
     <meta name="twitter:image" content="<?= e($shareImage) ?>">
 
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;500;600;700&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+    <link rel="icon" href="<?= e(asset('assets/favicon.svg')) ?>" type="image/svg+xml">
+    <link rel="icon" href="<?= e(asset('assets/favicon-32.png')) ?>" type="image/png" sizes="32x32">
+    <link rel="apple-touch-icon" href="<?= e(asset('assets/apple-touch-icon.png')) ?>">
+    <meta name="theme-color" content="#1c1917">
+
+    <!-- No ?v= on these: the address must match the one in the stylesheet. -->
+<?php foreach ($fonts as $font): ?>
+    <link rel="preload" href="<?= e(base_url() . '/assets/fonts/' . $font . '.woff2') ?>" as="font" type="font/woff2" crossorigin>
+<?php endforeach; ?>
 
     <!-- Built stylesheet. Tailwind used to arrive as a CDN script that
          generated CSS in the browser on every page load; it is now compiled

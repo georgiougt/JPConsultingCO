@@ -25,7 +25,7 @@ Everything below is placeholder content — replace before anything goes live.
 |---|---|
 | Trading name | JP Consulting Co / AuraGlass Cyprus |
 | Legal entity | JP Consulting Co Ltd |
-| Registration | Reg. No. 1284/E |
+| Registration | Blank until the client supplies it; hidden while blank |
 | Head office | 28 Oktovriou Avenue 249, Olympic Residence, 3035 Limassol |
 | Offices | Limassol, Larnaca, London |
 | Phone | +357 25 000 000 |
@@ -46,16 +46,20 @@ URLs (`/for-sale`, `/about`); without it those paths fall through to the wrong
 file. The other three directions are single pages and do not care.
 
 Then open `http://localhost:8080/aura-estates/`, `/neighbourhood-guide/`,
-`/elysian-cyprus/` or `/auraglass-cyprus/`. Each direction can also be served on
-its own root:
+`/elysian-cyprus/` or `/auraglass-cyprus/`.
+
+To show the admin panel, fill it with the demo listings first and allow full-size
+photographs (PHP's own limit is 2 MB). Then open
+`http://localhost:8080/aura-estates/admin/`; the password is `changeme-now`.
 
 ```bash
-php -S localhost:8001 -t aura-estates ../router.php   # Direction 1
-php -S localhost:8004 -t auraglass-cyprus             # Direction 4
+php aura-estates/bin/seed.php && php aura-estates/bin/seed-locations.php && php aura-estates/bin/seed-translations.php
+php -d upload_max_filesize=20M -d post_max_size=100M -S localhost:8080 -t . router.php
 ```
 
-In production Apache reads `aura-estates/.htaccess`, which does the same
-rewriting and denies `src/`, `storage/` and `bin/`.
+In production Apache or LiteSpeed reads `aura-estates/.htaccess`, which does the
+same rewriting and denies `src/`, `storage/`, `bin/` and the other private folders.
+See [Going live](#going-live).
 
 **Direction 1 has one build step, for CSS only.** Tailwind used to arrive as a
 CDN script that generated styles in the browser on every page load — 407KB of
@@ -90,6 +94,7 @@ aura-estates/               Direction 1 — Coastal Luxury (the chosen build)
   sitemap.php               /sitemap.xml, generated from the database
   robots.php                /robots.txt, with the absolute Sitemap line
   404.php                   not-found page
+  privacy.php               privacy and cookie page (needs a lawyer's approval)
   .htaccess                 Apache: canonical 301s, rewrites, denies src/ etc.
 
   src/bootstrap.php         loads everything below; defines page() and nav
@@ -133,6 +138,7 @@ aura-estates/               Direction 1 — Coastal Luxury (the chosen build)
   assets/tailwind.css       BUILT FILE — run `npm run build` after class changes
   bin/seed.php              seeds the placeholder register — php bin/seed.php
   bin/seed-locations.php    seeds the five district guides (draft copy)
+  bin/backup.php            nightly copy of the database and photographs
   bin/seed-translations.php seeds ru/el for the five district guides
   lang/en.php               UI strings — the reference catalogue
   lang/ru.php               Russian UI strings
@@ -194,20 +200,25 @@ php aura-estates/bin/seed.php
 Add `--fresh` to empty the tables first. The seeder is idempotent — running it
 twice will not duplicate anything.
 
-**Admin panel.** `/aura-estates/admin/`. One administrator, one password, stored
-only as a `password_hash()` digest in the `settings` table. The seeded default is
-`changeme-now` and the panel shows a warning on every screen until it is changed
-in Settings.
+**Admin panel.** `/admin/`. One administrator, one password, stored only as a
+`password_hash()` digest. A new site makes up a random first password and leaves it
+in `storage/first-admin-password.txt`, which the web server refuses to serve; the
+file is deleted once a new password is chosen in Settings. The documented
+`changeme-now` opens nothing but PHP's own dev server on your machine.
 
-It covers: properties (list, filter by register/status, search by reference,
-add, edit, one-click feature toggle, delete), blog articles (write, edit,
-publish, delete), and an enquiry inbox split into new / dealt with / all with a
-reply-by-email link. Photographs are uploaded to `uploads/`, validated on their
-real MIME type rather than the filename, renamed randomly, and deleted with the
-record they belong to.
+It covers: properties (list, filter by register/status, search by reference, add,
+edit, one-click feature toggle, delete), a photo gallery per property (several
+uploads at once, order, cover, delete), blog articles, district guides, and an
+enquiry inbox: new / dealt with / flagged / all, with a reply-by-email link and a
+mark on any enquiry whose notification email could not be sent.
 
-**Security posture.** Every mutating form carries a CSRF token; POST without one
-is refused with a 419. `src/`, `storage/` and `bin/` are denied in both the dev
+Photographs are checked on their real type, turned upright, scaled to 2400px with a
+960px copy for cards, and re-encoded, which also strips the GPS position phones
+store. The original is not kept. A price of 0 shows as "Price on application".
+Renaming a listing or article redirects its old address to the new one.
+
+**Security posture.** Every admin form carries a CSRF token and nothing is saved
+without it. If a session ends mid-edit, logging in again carries the typed text over. `src/`, `storage/` and `bin/` are denied in both the dev
 router and `.htaccess`, and `uploads/` has PHP execution switched off. Article
 bodies are escaped rather than rendered as HTML, so an editor cannot inject
 markup. Sessions use `HttpOnly` and `SameSite=Lax` cookies, and set `Secure` once
@@ -232,10 +243,9 @@ body. **The one rule left to set is the canonical host** — the HTTPS and www /
 non-www redirects are written in `.htaccess` but commented out, because they need
 the real domain. Uncomment them at launch or link equity splits four ways.
 
-**Errors.** `src/errors.php` shows the raw exception on localhost and a plain
-apology page everywhere else, logging to `storage/error.log` either way. Before
-this, an uncaught exception printed the filesystem path and stack trace to the
-visitor.
+**Errors.** `src/errors.php` shows the raw exception on PHP's dev server at a local
+address (or with `APP_DEBUG=1`) and a plain apology page everywhere else, logging to
+`storage/error.log` either way. A visitor cannot switch it on with a forged Host.
 
 **Enquiries and email.** A submitted enquiry is stored and then emailed to
 `notify_email` in `src/config.php`, with `Reply-To` set to the enquirer so the
@@ -255,12 +265,15 @@ it these notifications will be filtered as spam:
 definition. If the host's local MTA proves unreliable, `send_mail()` in
 `src/mail.php` is the single function to repoint at an SMTP relay.
 
-**Form abuse.** Both public forms carry a hidden honeypot field and a timing
-check; anything that trips either is shown the success page and silently
-discarded, so a bot learns nothing from the difference. Submissions are capped
-at 5 per IP per hour and admin login at 8 attempts per 15 minutes, counted in
-the `rate_limits` table. IP addresses are never stored raw — only a salted
-SHA-256 hash, which is all throttling needs.
+**Form abuse.** Nothing a visitor sends is thrown away. An enquiry that trips the
+hidden honeypot field, arrives within three seconds, or comes from a page whose
+session has expired is stored with a flag and shown under "Flagged"; all but the
+honeypot ones are emailed too, marked `[Check]`. An address may store 20 enquiries an
+hour (typing mistakes do not count) and try the admin login 8 times in 15 minutes. IP
+addresses are never stored raw, only as a salted hash, erased after 30 days.
+
+If the site sits behind a CDN or proxy, list its addresses under `trusted_proxies` in
+`src/config.php`. Otherwise all visitors look like one and share those limits.
 
 **District landing pages.** `/property-for-sale/limassol` and friends exist
 because the filtered register canonicalises away to `/for-sale`, which left
@@ -284,9 +297,34 @@ Paphos 246; 400+ is the target, and the client's own market knowledge is what
 makes these pages rank rather than the template around them.
 
 **Still placeholder.** Every listing, price, photograph, team member, office
-address, phone number and the registration number. The residency figures on the
-home page are regulatory claims and should be confirmed by the client's advocate
-before launch. `admin/settings.php` carries the full go-live checklist.
+address and phone number. `/admin/settings` shows a live go-live checklist.
+
+## Going live
+
+1. **Upload the contents of `aura-estates/`** to the web root. It no longer needs
+   anything outside that folder. `bin/build-static.py`, `bin/static-preview.js`,
+   `node_modules/` and `package*.json` are not needed on the server. PHP 8.1 or later
+   with `pdo_sqlite`, `mbstring`, `gd` and `fileinfo`. Do not run `bin/seed.php`: it
+   fills the site with the demo listings.
+2. **Never replace the whole folder on a later deploy.** `storage/` (listings,
+   enquiries, password) and `uploads/` (photographs) are the client's live data.
+3. **Fill in `src/config.php`**, or override it in a git-ignored
+   `src/config.local.php` that returns an array: `origin` (the final `https://`
+   address), `reg` (blank hides it, and the agency must show it), phone, email,
+   address, `whatsapp` (blank hides the button), `notify_email` and `mail_from`.
+   Offices other than the head office are in `contact.php`, the team in `about.php`.
+4. **Log in** with the password from `storage/first-admin-password.txt` and change it.
+5. **HTTPS and one host name:** set the real domain in the commented block in
+   `.htaccess` and uncomment it.
+6. **Email:** set SPF, DKIM and DMARC, then send a real enquiry and see it arrive.
+7. **Backups:** a nightly cron job for `php bin/backup.php`. It keeps 14 days in
+   `storage/backups/`; copy that folder off the server too.
+8. **Legal:** the client's advocate approves the FAQ, residency text and `/privacy`.
+
+Claims removed until the client can support them: €1.4B represented, €480M
+transacted, 18 years / since 2009, 11 people, "licensed", professional indemnity
+cover, every property visited and title-checked, never acting for both sides, and a
+reply within one working day.
 
 ## The search
 
@@ -356,8 +394,8 @@ Apache and the dev router both send `/ru/…` and `/el/…` to `locale.php`, whi
 `src/routing.php` which script answers the English path behind the request. One
 rewrite rule rather than one per route per language.
 
-**UI strings** live in `lang/en.php`, `lang/ru.php` and `lang/el.php` — 343 keys each,
-kept at parity. `t('nav.for_sale')` looks up the current locale, falls back to English,
+**UI strings** live in `lang/en.php`, `lang/ru.php` and `lang/el.php` — the same keys in
+each. `t('nav.for_sale')` looks up the current locale, falls back to English,
 then to the key itself, so a gap degrades to readable English rather than a blank page.
 
 Counted nouns go through `t_plural()`, because Russian has three plural forms and the
@@ -393,9 +431,8 @@ attached. To add a fourth language: add it to `locales()`, add its route slugs, 
 
 ## Notes
 
-- **Independence.** `shared/helpers.php` is the only file the three still have in
-  common, and it is five small formatting functions. Say the word and it can be
-  inlined per direction too.
+- **Independence.** `shared/helpers.php` serves the three pitch directions; Direction 1
+  has its own copy in `src/helpers.php` so it can be deployed alone.
 - **Data swap.** Every template reads from the arrays in `data/`. Replace those
   files with a repository or API call and nothing in the views changes.
 - **Escaping.** All dynamic text goes through `e()`. The only raw output is the

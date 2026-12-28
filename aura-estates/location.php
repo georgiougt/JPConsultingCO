@@ -38,7 +38,7 @@ $reading = posts_published(3);
 
 page(
     [
-        'title'       => $location['title'] . ' | ' . t('location.title_suffix') . ' — ' . site('name'),
+        'title'       => page_title($location['title'] . ' | ' . t('location.title_suffix')),
         'description' => $location['meta_description'] !== ''
             ? $location['meta_description']
             : $location['intro'],
@@ -65,6 +65,7 @@ page(
             'title'   => $location['title'],
             'lede'    => $location['intro'],
             'image'   => $location['image'],
+            'record'  => $location,
         ]);
         ?>
 
@@ -79,7 +80,7 @@ page(
                     <div>
                         <dt class="text-[0.65rem] uppercase tracking-wider text-stone-500"><?= e(t('location.price_range')) ?></dt>
                         <dd class="mt-1.5 font-display text-3xl font-semibold text-stone-900">
-                            <?= $stats['total'] > 0 ? e(euro_short($stats['low']) . '–' . euro_short($stats['high'])) : '—' ?>
+                            <?php if ($stats['low'] <= 0): ?>—<?php else: ?><?= e(euro_short($stats['low']) . ($stats['high'] > $stats['low'] ? '–' . euro_short($stats['high']) : '')) ?><?php endif; ?>
                         </dd>
                     </div>
                     <div>
@@ -104,7 +105,7 @@ page(
             <div class="mx-auto grid max-w-7xl gap-12 px-5 sm:px-8 lg:grid-cols-[1.5fr_1fr] lg:gap-16 lg:px-12">
                 <div>
                     <?php render(__DIR__ . '/partials/untranslated.php', ['record' => $location]); ?>
-                    <?= post_body_html((string) $location['body']) ?>
+                    <div<?= fallback_lang($location, 'body') ?>><?= post_body_html((string) $location['body']) ?></div>
                 </div>
 
                 <aside class="lg:sticky lg:top-28 lg:self-start">
@@ -120,7 +121,7 @@ page(
                                         <a href="<?= e(url('/for-sale')) ?>?district=<?= e($district) ?>&amp;area=<?= e($area['area']) ?>"
                                            class="flex items-center justify-between rounded-lg px-3 py-2.5 text-sm text-stone-700 transition-colors hover:bg-sand-50 hover:text-brand-700">
                                             <span><?= e($area['label']) ?></span>
-                                            <span class="text-xs font-semibold text-stone-400"><?= (int) $area['total'] ?></span>
+                                            <span class="text-xs font-semibold text-stone-500"><?= (int) $area['total'] ?></span>
                                         </a>
                                     </li>
                                 <?php endforeach; ?>
@@ -130,7 +131,7 @@ page(
 
                     <div class="mt-6 rounded-2xl bg-stone-900 p-7 text-stone-300">
                         <h2 class="font-display text-xl font-medium text-white"><?= e(t('location.missing_title')) ?></h2>
-                        <p class="mt-3 text-sm leading-relaxed text-stone-400">
+                        <p class="mt-3 text-sm leading-relaxed text-stone-300">
                             <?= e(t('location.missing_lede', ['place' => $label])) ?>
                         </p>
                         <a href="<?= e(url('/contact')) ?>"
@@ -185,10 +186,10 @@ page(
                         <?php foreach ($reading as $post): ?>
                             <li class="group relative">
                                 <p class="text-[0.65rem] font-semibold uppercase tracking-wider text-brand-700"><?= e(category_label($post['category'])) ?></p>
-                                <h3 class="mt-2 font-display text-lg font-medium leading-snug text-stone-900 transition-colors group-hover:text-brand-700">
+                                <h3 class="mt-2 font-display text-lg font-medium leading-snug text-stone-900 transition-colors group-hover:text-brand-700"<?= fallback_lang($post, 'title') ?>>
                                     <a href="<?= e(post_url($post)) ?>" class="after:absolute after:inset-0"><?= e($post['title']) ?></a>
                                 </h3>
-                                <p class="mt-2 text-sm leading-relaxed text-stone-600"><?= e($post['excerpt']) ?></p>
+                                <p class="mt-2 text-sm leading-relaxed text-stone-600"<?= fallback_lang($post, 'excerpt') ?>><?= e($post['excerpt']) ?></p>
                             </li>
                         <?php endforeach; ?>
                     </ul>

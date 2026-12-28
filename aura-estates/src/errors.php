@@ -12,8 +12,8 @@ declare(strict_types=1);
 
 if (!function_exists('app_debug')) {
     /**
-     * Debug is opt-in. APP_DEBUG decides when it is set; otherwise only local
-     * hostnames qualify, so a real domain is never in debug by accident.
+     * Debug is opt-in. APP_DEBUG decides when it is set; otherwise only the
+     * command line and the built-in dev server on a local name qualify.
      */
     function app_debug(): bool
     {
@@ -22,14 +22,15 @@ if (!function_exists('app_debug')) {
             return filter_var($flag, FILTER_VALIDATE_BOOLEAN);
         }
 
-        $host = strtolower((string) ($_SERVER['HTTP_HOST'] ?? ''));
-        $host = explode(':', $host)[0];
+        // The Host header is the visitor's to choose, so a local-looking name
+        // proves nothing on a real server: PHP's own dev server only.
+        if (PHP_SAPI !== 'cli-server') {
+            return PHP_SAPI === 'cli';
+        }
 
-        return $host === 'localhost'
-            || $host === '127.0.0.1'
-            || $host === '::1'
-            || str_ends_with($host, '.local')
-            || str_ends_with($host, '.test');
+        $host = strtolower((string) ($_SERVER['HTTP_HOST'] ?? ''));
+
+        return (bool) preg_match('/^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/', $host);
     }
 }
 
@@ -61,7 +62,6 @@ if (!function_exists('render_failure')) {
                 <meta name="viewport" content="width=device-width, initial-scale=1">
                 <meta name="robots" content="noindex">
                 <title>Something went wrong — JP Consulting Co</title>
-                <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500&family=Inter:wght@400&display=swap" rel="stylesheet">
                 <style>
                     body { margin: 0; min-height: 100vh; display: flex; align-items: center;
                            justify-content: center; background: #fafaf9; color: #1c1917;
@@ -70,9 +70,9 @@ if (!function_exists('render_failure')) {
                     h1 { font-family: "Playfair Display", Georgia, serif; font-weight: 500;
                          font-size: 2rem; margin: 0 0 1rem; }
                     p { line-height: 1.7; color: #57534e; margin: 0 0 1.75rem; }
-                    a { display: inline-block; background: #c2872a; color: #fff; text-decoration: none;
+                    a { display: inline-block; background: #946619; color: #fff; text-decoration: none;
                         padding: .85rem 1.75rem; border-radius: 999px; font-size: .875rem; font-weight: 600; }
-                    a:hover { background: #a06f1f; }
+                    a:hover { background: #7a5313; }
                 </style>
             </head>
             <body>
@@ -80,7 +80,7 @@ if (!function_exists('render_failure')) {
                     <h1>Something went wrong</h1>
                     <p>
                         We have logged the problem and will look into it. Please try again shortly,
-                        or call the Limassol office on +357 25 000 000.
+                        or contact the office by telephone or email.
                     </p>
                     <a href="/">Back to the homepage</a>
                 </div>

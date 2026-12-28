@@ -34,6 +34,69 @@ if (!function_exists('district_geo')) {
     }
 }
 
+if (!function_exists('organization_id')) {
+    /**
+     * The agency's identifier in the graph. Always the English root: the three
+     * languages describe one business, not three.
+     */
+    function organization_id(): string
+    {
+        return site_origin() . url('/', default_locale()) . '#organization';
+    }
+}
+
+if (!function_exists('website_id')) {
+    /** The site's identifier in the graph; one site in three languages. */
+    function website_id(): string
+    {
+        return site_origin() . url('/', default_locale()) . '#website';
+    }
+}
+
+if (!function_exists('page_title')) {
+    /**
+     * A page title with the agency's name after it, when there is room.
+     * Results cut titles at roughly 60 to 70 characters, and what is cut should
+     * never be the part that says what the page is.
+     */
+    function page_title(string $title): string
+    {
+        $full = $title . ' — ' . site('name');
+
+        return mb_strlen($full) <= 70 ? $full : $title;
+    }
+}
+
+if (!function_exists('register_indexing')) {
+    /**
+     * How search engines should treat one view of a listings register.
+     *
+     * Page two and beyond of the plain register is a real page: its own
+     * canonical, indexable. A filtered or re-sorted view is a slice of the
+     * register: noindex, and canonical to the register itself.
+     *
+     * @param  array $filters  from property_filters_from_request()
+     * @return array{canonical: string, robots: string}
+     */
+    function register_indexing(string $path, array $filters): array
+    {
+        $isFiltered = ($filters['sort'] ?? 'newest') !== 'newest'
+            || (bool) array_filter(
+                $filters,
+                static fn ($value, string $key): bool => !in_array($key, ['intent', 'sort', 'page'], true)
+                    && $value !== null
+                    && $value !== '',
+                ARRAY_FILTER_USE_BOTH
+            );
+        $page = (int) ($filters['page'] ?? 1);
+
+        return [
+            'canonical' => $path . (!$isFiltered && $page > 1 ? '?page=' . $page : ''),
+            'robots'    => $isFiltered ? 'noindex, follow' : '',
+        ];
+    }
+}
+
 if (!function_exists('organization_schema')) {
     /**
      * The agency itself. Emitted on every page with a stable @id so the other
@@ -43,9 +106,9 @@ if (!function_exists('organization_schema')) {
     {
         $address = site('address');
 
-        return [
+        return array_filter([
             '@type'  => 'RealEstateAgent',
-            '@id'    => absolute_url('/') . '#organization',
+            '@id'    => organization_id(),
             'name'   => site('name'),
             'legalName' => site('legal'),
             'url'    => absolute_url('/'),
@@ -67,12 +130,13 @@ if (!function_exists('organization_schema')) {
                 property_vocabulary()['districts']
             )),
             // The registration number is what a buyer checks an agency against.
-            'identifier' => [
+            // Left out, like the wording on the pages, until config has it.
+            'identifier' => (string) site('reg') !== '' ? [
                 '@type' => 'PropertyValue',
                 'name'  => 'Cyprus Estate Agents Registration',
                 'value' => site('reg'),
-            ],
-        ];
+            ] : null,
+        ]);
     }
 }
 
@@ -82,10 +146,10 @@ if (!function_exists('website_schema')) {
     {
         return [
             '@type' => 'WebSite',
-            '@id'   => absolute_url('/') . '#website',
+            '@id'   => website_id(),
             'url'   => absolute_url('/'),
             'name'  => site('name'),
-            'publisher' => ['@id' => absolute_url('/') . '#organization'],
+            'publisher' => ['@id' => organization_id()],
             'inLanguage' => current_locale(),
             'potentialAction' => [
                 '@type'       => 'SearchAction',
@@ -142,7 +206,9 @@ if (!function_exists('property_schema')) {
 
         // A villa and a flat are different schema types; getting this right is
         // the difference between appearing in a house search and a generic one.
+        $isLand        = $property['type'] === 'plot';
         $residenceType = match ($property['type']) {
+            'plot'                   => 'Place',
             'apartment', 'penthouse' => 'Apartment',
             'house', 'townhouse'     => 'House',
             default                  => 'SingleFamilyResidence',
@@ -157,24 +223,32 @@ if (!function_exists('property_schema')) {
                 'addressRegion'   => $geo['region'] ?? null,
                 'addressCountry'  => 'CY',
             ]),
-            'numberOfRooms'     => (int) $property['beds'],
-            'numberOfBedrooms'  => (int) $property['beds'],
-            'numberOfBathroomsTotal' => (int) $property['baths'],
-            'floorSize' => [
-                '@type'    => 'QuantitativeValue',
-                'value'    => (int) $property['covered'],
-                'unitCode' => 'MTK',
-            ],
         ];
 
-        if ((int) $property['plot'] > 0) {
-            $residence['lotSize'] = [
-                '@type'    => 'QuantitativeValue',
-                'value'    => (int) $property['plot'],
-                'unitCode' => 'MTK',
-            ];
+        // Land has no rooms or floor area, and "0 bedrooms" is worse than
+        // nothing. A Place takes its size as an additional property.
+        if (!$isLand) {
+            $residence += array_filter([
+                'numberOfBedrooms'       => (int) $property['beds'],
+                'numberOfBathroomsTotal' => (int) $property['baths'],
+            ]);
+            if ((int) $property['covered'] > 0) {
+                $residence['floorSize'] = [
+                    '@type'    => 'QuantitativeValue',
+                    'value'    => (int) $property['covered'],
+                    'unitCode' => 'MTK',
+                ];
+            }
         }
-        if (!empty($property['year_built'])) {
+        if ((int) $property['plot'] > 0) {
+            $size = ['value' => (int) $property['plot'], 'unitCode' => 'MTK'];
+            if ($isLand) {
+                $residence['additionalProperty'] = ['@type' => 'PropertyValue', 'name' => t('search.plot')] + $size;
+            } else {
+                $residence['lotSize'] = ['@type' => 'QuantitativeValue'] + $size;
+            }
+        }
+        if (!$isLand && !empty($property['year_built'])) {
             $residence['yearBuilt'] = (int) $property['year_built'];
         }
         if ($geo) {
@@ -191,7 +265,7 @@ if (!function_exists('property_schema')) {
             'priceCurrency' => 'EUR',
             'availability'  => $availability,
             'url'           => absolute_url('/property/' . $property['slug']),
-            'seller'        => ['@id' => absolute_url('/') . '#organization'],
+            'seller'        => ['@id' => organization_id()],
         ];
 
         // A rent figure without a period is meaningless — and schema treats a
@@ -218,9 +292,10 @@ if (!function_exists('property_schema')) {
                 ? date('c', strtotime((string) $property['created_at']))
                 : null,
             'identifier'  => $property['ref'],
-            'provider'    => ['@id' => absolute_url('/') . '#organization'],
+            'provider'    => ['@id' => organization_id()],
             'about'       => $residence,
-            'offers'      => $offer,
+            // Price on application: no figure to publish, and 0 would be a lie.
+            'offers'      => (int) $property['price'] > 0 ? $offer : null,
         ], static fn ($v): bool => $v !== null);
     }
 }
@@ -272,10 +347,13 @@ if (!function_exists('article_schema')) {
                 ? date('c', strtotime((string) $post['updated_at']))
                 : null,
             'author'        => ['@type' => 'Organization', 'name' => $post['author'] ?: site('name')],
-            'publisher'     => ['@id' => absolute_url('/') . '#organization'],
-            'articleSection' => $post['category'] ?? null,
+            'publisher'     => ['@id' => organization_id()],
+            'articleSection' => !empty($post['category']) ? category_label((string) $post['category']) : null,
             'mainEntityOfPage' => absolute_url('/blog/' . $post['slug']),
-            'inLanguage'    => current_locale(),
+            // The language the text is really in, not the one of the menus.
+            'inLanguage'    => in_array('body', $post['_untranslated'] ?? [], true)
+                ? default_locale()
+                : current_locale(),
         ], static fn ($v): bool => $v !== null);
     }
 }
@@ -308,8 +386,8 @@ if (!function_exists('collection_page_schema')) {
             'name'        => $name,
             'description' => $description,
             'url'         => absolute_url($path),
-            'isPartOf'    => ['@id' => absolute_url('/') . '#website'],
-            'about'       => ['@id' => absolute_url('/') . '#organization'],
+            'isPartOf'    => ['@id' => website_id()],
+            'about'       => ['@id' => organization_id()],
         ];
     }
 }

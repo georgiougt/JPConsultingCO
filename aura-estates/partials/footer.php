@@ -7,10 +7,12 @@
                 <p class="font-display text-3xl font-semibold text-white">JP <span class="text-sand-300">Consulting Co</span></p>
                 <p class="mt-4 text-sm leading-relaxed text-stone-400">
                     <?= e(t('footer.blurb', [
-                        'reg'     => site('reg'),
-                        'offices' => implode(', ', site('offices')),
+                        'offices' => implode(', ', array_map('city_label', (array) site('offices'))),
                     ])) ?>
                 </p>
+                <?php if ((string) site('reg') !== ''): ?>
+                    <p class="mt-3 text-sm leading-relaxed text-stone-400"><?= e(t('footer.licence', ['reg' => site('reg')])) ?></p>
+                <?php endif; ?>
             </div>
 
             <div>
@@ -53,11 +55,11 @@
             </div>
         </div>
 
-        <div class="mt-14 flex flex-col gap-4 border-t border-white/10 pt-8 text-xs text-stone-500 sm:flex-row sm:items-center sm:justify-between">
+        <div class="mt-14 flex flex-col gap-4 border-t border-white/10 pt-8 text-xs text-stone-400 sm:flex-row sm:items-center sm:justify-between">
             <p>&copy; <?= date('Y') ?> <?= e(site('legal')) ?>. <?= e(t('footer.rights')) ?></p>
             <ul class="flex flex-wrap gap-6">
                 <li><a href="<?= e(url('/contact')) ?>" class="transition-colors hover:text-sand-300"><?= e(t('nav.contact')) ?></a></li>
-                <li><a href="<?= e(url('/admin')) ?>" class="transition-colors hover:text-sand-300"><?= e(t('footer.staff')) ?></a></li>
+                <li><a href="<?= e(url('/privacy')) ?>" class="transition-colors hover:text-sand-300"><?= e(t('form.privacy_link')) ?></a></li>
             </ul>
         </div>
     </div>

@@ -2,10 +2,10 @@
 /**
  * /sitemap.xml — generated from the database so it never goes stale.
  *
- * Every page is listed once per language, and each entry carries the full set
+ * Every page is listed once per language it exists in, and each entry carries the full set
  * of xhtml:link alternates. That is the redundant-looking part and it is
  * required: an alternate set is only honoured when every member of the set
- * points back at every other, so each of the three entries repeats all three.
+ * points back at every other, so each of the entries repeats all of them.
  *
  * Served through a rewrite (see router.php and .htaccess) because the file
  * itself has to answer to the .xml address search engines expect.
@@ -28,9 +28,9 @@ $entry = static function (string $path, ?string $modified = null, string $freque
     }
 
     $xml = '';
-    foreach (array_keys(locales()) as $locale) {
+    foreach (array_diff(array_keys(locales()), untranslated_locales($path)) as $locale) {
         $xml .= "    <url>\n";
-        $xml .= '        <loc>' . e(site_origin() . base_url() . localise_path($path, $locale)) . "</loc>\n";
+        $xml .= '        <loc>' . e(site_origin() . url($path, $locale)) . "</loc>\n";
         if ($modified !== null && strtotime($modified)) {
             $xml .= '        <lastmod>' . date('Y-m-d', strtotime($modified)) . "</lastmod>\n";
         }
@@ -54,6 +54,7 @@ echo $entry('/for-rent', null, 'daily', '0.9');
 echo $entry('/about', null, 'monthly', '0.5');
 echo $entry('/blog', null, 'weekly', '0.6');
 echo $entry('/contact', null, 'monthly', '0.5');
+echo $entry('/privacy', null, 'yearly', '0.2');
 
 // District landing pages — the strongest commercial pages on the site.
 foreach (locations_published() as $location) {
@@ -69,10 +70,7 @@ foreach ($properties as $property) {
 }
 
 // Every published article.
-$posts = db()->query(
-    "SELECT slug, updated_at FROM posts WHERE status = 'published' ORDER BY published_at DESC"
-)->fetchAll();
-foreach ($posts as $post) {
+foreach (posts_published() as $post) {
     echo $entry('/blog/' . $post['slug'], $post['updated_at'], 'monthly', '0.6');
 }
 

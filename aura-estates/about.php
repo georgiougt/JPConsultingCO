@@ -5,7 +5,7 @@ declare(strict_types=1);
 
 require __DIR__ . '/src/bootstrap.php';
 
-/* Placeholder team and figures — replace with the client's own before launch. */
+/* Placeholder team — replace with the client's own people before launch. */
 $team = [
     [
         'name'  => 'Elena Papadopoulou',
@@ -33,16 +33,29 @@ $team = [
     ],
 ];
 
-// The four commitments, from the language catalogue so they read as promises
+// The commitments, from the language catalogue so they read as promises
 // in whichever language the client is reading them.
 $principles = [];
-for ($i = 1; $i <= 4; $i++) {
+for ($i = 1; $i <= 2; $i++) {
     $principles[] = ['title' => t("about.p{$i}_title"), 'copy' => t("about.p{$i}_copy")];
 }
 
+// Figures counted from the site itself. Claims about turnover, years or head
+// count need evidence from the agency before they go here.
+$counts = property_counts();
+$stats  = array_filter([
+    [count((array) site('offices')), t('about.stat_offices')],
+    [(int) ($counts['sale'] ?? 0), t('about.stat_sale')],
+    [(int) ($counts['rent'] ?? 0), t('about.stat_rent')],
+    [
+        (int) db()->query("SELECT COUNT(DISTINCT district) FROM properties WHERE status = 'published'")->fetchColumn(),
+        t('about.stat_districts'),
+    ],
+], static fn (array $stat): bool => $stat[0] > 0);
+
 page(
     [
-        'title'       => t('about.head') . ' — ' . site('name'),
+        'title'       => page_title(t('about.head')),
         'description' => t('about.description'),
         'schema'      => [
             breadcrumb_schema([
@@ -53,7 +66,7 @@ page(
         'header'      => 'solid',
         'image'       => 'https://images.pexels.com/photos/1732414/pexels-photo-1732414.jpeg',
     ],
-    static function () use ($team, $principles): void {
+    static function () use ($team, $principles, $stats): void {
         render(__DIR__ . '/partials/page-hero.php', [
             'eyebrow' => t('about.eyebrow'),
             'title'   => t('about.h1'),
@@ -76,23 +89,17 @@ page(
                     <p class="mt-5 text-base leading-relaxed text-stone-700">
                         <?= e(t('about.mission_p2')) ?>
                     </p>
-                    <p class="mt-5 text-base leading-relaxed text-stone-700">
-                        <?= e(t('about.mission_p3', ['reg' => site('reg')])) ?>
-                    </p>
+                    <?php if ((string) site('reg') !== ''): ?>
+                        <p class="mt-5 text-base leading-relaxed text-stone-700">
+                            <?= e(t('about.mission_p3', ['reg' => site('reg')])) ?>
+                        </p>
+                    <?php endif; ?>
                 </div>
 
                 <div class="grid grid-cols-2 gap-4 self-start">
-                    <?php
-                    $stats = [
-                        ['2009', t('about.stat_since')],
-                        ['3', t('about.stat_offices')],
-                        ['€480M', t('about.stat_transacted')],
-                        ['11', t('about.stat_people')],
-                    ];
-                    foreach ($stats as [$figure, $caption]):
-                        ?>
+                    <?php foreach ($stats as [$figure, $caption]): ?>
                         <div class="rounded-2xl bg-white p-6 text-center shadow-sm ring-1 ring-stone-200">
-                            <p class="font-display text-3xl font-semibold text-stone-900"><?= e($figure) ?></p>
+                            <p class="font-display text-3xl font-semibold text-stone-900"><?= (int) $figure ?></p>
                             <p class="mt-2 text-xs uppercase tracking-wider text-stone-500"><?= e($caption) ?></p>
                         </div>
                     <?php endforeach; ?>
@@ -167,7 +174,7 @@ page(
                     $offices = [
                         [t('district.limassol'), site('address')[0] . ', ' . site('address')[1], site('address')[2], t('office.head')],
                         [t('district.larnaca'), 'Athinon Avenue 42', '6023 Larnaca', t('office.eastern')],
-                        ['London', '14 Hanover Square', 'London W1S 1HP', t('office.appointment')],
+                        [city_label('London'), '14 Hanover Square', 'London W1S 1HP', t('office.appointment')],
                     ];
                     foreach ($offices as [$city, $line1, $line2, $note]):
                         ?>

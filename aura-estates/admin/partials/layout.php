@@ -22,6 +22,136 @@ if (!function_exists('admin_nav')) {
     }
 }
 
+if (!function_exists('admin_post_problem')) {
+    /**
+     * Why this submission must not be carried out, in words for the person
+     * who sent it; '' when it may be (or when nothing was submitted).
+     *
+     * A screen that gets a message back changes nothing and shows itself again
+     * with what was typed. The form then carries a fresh token, so pressing the
+     * button once more is a deliberate, valid request.
+     *
+     * $form: whether the screen is one with text to keep, not a list of buttons.
+     */
+    function admin_post_problem(bool $form = true): string
+    {
+        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
+            return '';
+        }
+        if (upload_request_too_large()) {
+            http_response_code(413);
+
+            return 'Nothing was saved: the photographs add up to more than the '
+                . upload_size_label(ini_bytes('post_max_size')) . ' this server accepts at once, so the whole form '
+                . 'was refused. Please enter the changes again and send fewer photographs at a time.';
+        }
+        if (!csrf_valid()) {
+            http_response_code(403);
+
+            return $form
+                ? 'Nothing was saved yet: you had been logged out, or this page had been open too long. '
+                    . 'What you typed is still here. Choose any photograph again, then press the button once more.'
+                : 'Nothing was changed: you had been logged out, or this page had been open too long. Please try again.';
+        }
+
+        return '';
+    }
+}
+
+if (!function_exists('whole_number')) {
+    /**
+     * A typed number: "1250000", "1,250,000", "1.250.000" and "€ 1 250 000"
+     * are the same one. Blank is 0; null is something that is not a whole
+     * number, which must be refused rather than cut down to a wrong one.
+     */
+    function whole_number(string $typed): ?int
+    {
+        $digits = preg_replace('/[\s€\x{00A0}\x{202F}]+/u', '', $typed) ?? '';
+        if (preg_match('/^\d{1,3}([.,]\d{3})+$/', $digits)) {
+            $digits = str_replace(['.', ','], '', $digits);
+        }
+
+        return $digits === '' ? 0 : (preg_match('/^\d{1,10}$/', $digits) ? (int) $digits : null);
+    }
+}
+
+if (!function_exists('admin_page_numbers')) {
+    /** Page links worth showing: the ends and the neighbours, null for a gap. */
+    function admin_page_numbers(int $page, int $pages): array
+    {
+        $numbers = [];
+        for ($i = 1; $i <= $pages; $i++) {
+            if ($i === 1 || $i === $pages || abs($i - $page) <= 2) {
+                $numbers[] = $i;
+            } elseif (end($numbers) !== null) {
+                $numbers[] = null;
+            }
+        }
+
+        return $numbers;
+    }
+}
+
+if (!function_exists('admin_problem_box')) {
+    /** The red box above a form or list. */
+    function admin_problem_box(string $message): void
+    {
+        if ($message !== '') {
+            echo '<p role="alert" class="mb-6 rounded-xl bg-red-50 px-5 py-4 text-sm font-medium text-red-800 ring-1 ring-red-200">'
+                . e($message) . '</p>';
+        }
+    }
+}
+
+if (!function_exists('admin_upload_script')) {
+    /**
+     * Refuse files the server would refuse, before they are sent: past the
+     * limit PHP discards the whole form, typing included. The server checks
+     * again either way.
+     */
+    function admin_upload_script(): void
+    {
+        ?>
+        <script>
+            (function () {
+                var limits = <?= json_encode([
+                    'file'  => upload_limit(),
+                    'total' => ini_bytes('post_max_size') ?: null,
+                    'count' => (int) ini_get('max_file_uploads') ?: 20,
+                ]) ?>;
+                document.querySelectorAll('input[type=file][data-photos]').forEach(function (input) {
+                    var note = document.createElement('p');
+                    note.className = 'mt-2 text-xs font-medium text-red-700';
+                    note.setAttribute('role', 'alert');
+                    input.insertAdjacentElement('afterend', note);
+
+                    input.addEventListener('change', function () {
+                        var files   = Array.prototype.slice.call(input.files || []);
+                        var total   = files.reduce(function (sum, file) { return sum + file.size; }, 0);
+                        var tooBig  = files.filter(function (file) { return file.size > limits.file; });
+                        var mb      = function (bytes) { return Math.floor(bytes / 1048576) + ' MB'; };
+                        var message = '';
+
+                        if (tooBig.length) {
+                            message = tooBig[0].name + ' is larger than ' + mb(limits.file) + '.';
+                        } else if (files.length > limits.count) {
+                            message = 'Choose at most ' + limits.count + ' photographs at a time.';
+                        } else if (limits.total && total > limits.total * 0.95) {
+                            message = 'Together these are larger than ' + mb(limits.total) + '. Send them in two goes.';
+                        }
+                        note.textContent = message;
+                        input.setCustomValidity(message);
+
+                        var preview = document.getElementById(input.getAttribute('data-photos'));
+                        if (preview && files[0] && !message) { preview.src = URL.createObjectURL(files[0]); }
+                    });
+                });
+            })();
+        </script>
+        <?php
+    }
+}
+
 if (!function_exists('admin_page')) {
     /**
      * Render a full admin screen.
@@ -32,6 +162,8 @@ if (!function_exists('admin_page')) {
         $flash   = flash();
         $here    = current_path();
         $pending = enquiries_unhandled_count();
+        housekeeping();
+        header('X-Robots-Tag: noindex, nofollow');
         ?>
         <!DOCTYPE html>
         <html lang="en" class="h-full">
@@ -40,12 +172,7 @@ if (!function_exists('admin_page')) {
             <meta name="viewport" content="width=device-width, initial-scale=1.0">
             <meta name="robots" content="noindex, nofollow">
             <title><?= e($options['title'] ?? 'Admin') ?> — <?= e(site('name')) ?></title>
-
-            <link rel="preconnect" href="https://fonts.googleapis.com">
-            <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-            <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
             <link rel="stylesheet" href="<?= e(asset('assets/tailwind.css')) ?>">
-
         </head>
         <body class="h-full bg-stone-100 font-sans text-stone-900">
         <div class="flex min-h-full flex-col lg:flex-row">
@@ -135,13 +262,13 @@ if (!function_exists('admin_page')) {
                 </header>
 
                 <main class="px-6 py-8 sm:px-8">
-                    <?php if (auth_password_is_default()): ?>
+                    <?php if (auth_password_is_first()): ?>
                         <div class="mb-6 flex flex-wrap items-center gap-3 rounded-xl border border-amber-300 bg-amber-50 px-5 py-4">
                             <svg class="h-5 w-5 shrink-0 text-amber-700" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" />
                             </svg>
                             <p class="flex-1 text-sm text-amber-900">
-                                This panel is still using the default password. Change it before the site goes live.
+                                This panel still uses the password it was set up with. Choose your own before the site goes live.
                             </p>
                             <a href="<?= e(url('/admin/settings')) ?>"
                                class="rounded-full bg-amber-800 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-amber-900">

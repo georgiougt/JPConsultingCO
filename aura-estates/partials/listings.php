@@ -19,7 +19,7 @@ if (!empty($filters['type'])) {
     $chips[] = ['type' => null, 'label' => $vocab['types'][$filters['type']] ?? $filters['type']];
 }
 if (!empty($filters['bedrooms'])) {
-    $chips[] = ['bedrooms' => null, 'label' => t('chip.bedrooms', ['count' => $filters['bedrooms']])];
+    $chips[] = ['bedrooms' => null, 'label' => t_plural('chip.beds', (int) $filters['bedrooms'])];
 }
 if (!empty($filters['price_min'])) {
     $chips[] = ['price_min' => null, 'label' => t('chip.from', ['price' => euro_short((int) $filters['price_min'])])];
@@ -41,7 +41,7 @@ $sorts = [
     'beds-desc'  => t('sort.beds_desc'),
 ];
 ?>
-<section class="bg-stone-50 py-14 sm:py-16">
+<section class="bg-stone-50 py-10 sm:py-16">
     <div class="mx-auto max-w-7xl px-5 sm:px-8 lg:px-12">
 
         <!-- Result count, active filters and sort -->
@@ -59,7 +59,7 @@ $sorts = [
                             <?php $label = $chip['label']; unset($chip['label']); ?>
                             <li>
                                 <a href="<?= e(query_url($chip + ['page' => null])) ?>"
-                                   class="inline-flex items-center gap-1.5 rounded-full border border-stone-300 bg-white px-3 py-1.5 text-xs font-medium text-stone-700 transition-colors hover:border-brand-600 hover:text-brand-700">
+                                   class="inline-flex items-center gap-1.5 rounded-full border border-stone-300 bg-white px-3.5 py-2 text-xs font-medium text-stone-700 transition-colors hover:border-brand-600 hover:text-brand-700">
                                     <?= e($label) ?>
                                     <span class="sr-only"><?= e(t('listings.remove_filter')) ?></span>
                                     <svg class="h-3 w-3" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24" aria-hidden="true">
@@ -69,7 +69,7 @@ $sorts = [
                             </li>
                         <?php endforeach; ?>
                         <li>
-                            <a href="<?= e(url(current_path())) ?>" class="px-2 text-xs font-semibold uppercase tracking-wider text-stone-500 underline-offset-4 hover:text-brand-700 hover:underline">
+                            <a href="<?= e(url(current_path())) ?>" class="px-2 py-2 text-xs font-semibold uppercase tracking-wider text-stone-600 underline-offset-4 hover:text-brand-700 hover:underline">
                                 <?= e(t('listings.clear_all')) ?>
                             </a>
                         </li>
@@ -77,20 +77,20 @@ $sorts = [
                 <?php endif; ?>
             </div>
 
-            <form method="get" class="flex items-center gap-3">
+            <form method="get" class="flex min-w-0 items-center gap-3">
                 <?php foreach ($_GET as $key => $value): ?>
                     <?php if ($key !== 'sort' && $key !== 'page' && is_string($value)): ?>
                         <input type="hidden" name="<?= e($key) ?>" value="<?= e($value) ?>">
                     <?php endif; ?>
                 <?php endforeach; ?>
                 <label for="sort" class="whitespace-nowrap text-xs font-semibold uppercase tracking-wider text-stone-500"><?= e(t('listings.sort_by')) ?></label>
-                <select name="sort" id="sort" onchange="this.form.submit()"
-                        class="field cursor-pointer rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm font-medium text-stone-900 outline-none focus:border-brand-600">
+                <select name="sort" id="sort" data-autosubmit
+                        class="field min-w-0 cursor-pointer truncate rounded-lg border border-stone-400 bg-white px-3 py-2.5 text-base font-medium text-stone-900 outline-none focus:border-brand-600 focus:ring-1 focus:ring-brand-600 sm:text-sm">
                     <?php foreach ($sorts as $value => $text): ?>
                         <option value="<?= e($value) ?>" <?= ($filters['sort'] ?? 'newest') === $value ? 'selected' : '' ?>><?= e($text) ?></option>
                     <?php endforeach; ?>
                 </select>
-                <noscript><button type="submit" class="rounded-lg bg-stone-900 px-3 py-2 text-sm text-white"><?= e(t('listings.apply')) ?></button></noscript>
+                <noscript><button type="submit" class="rounded-lg bg-stone-900 px-4 py-2.5 text-sm text-white"><?= e(t('listings.apply')) ?></button></noscript>
             </form>
         </div>
 
@@ -99,8 +99,7 @@ $sorts = [
             <div class="mt-16 rounded-2xl border border-dashed border-stone-300 bg-white px-6 py-20 text-center">
                 <h2 class="font-display text-2xl font-medium text-stone-900"><?= e(t('listings.empty_title')) ?></h2>
                 <p class="mx-auto mt-3 max-w-md text-sm leading-relaxed text-stone-600">
-                    Our register turns over quickly and a good deal of it never reaches the site.
-                    Widen the search, or tell us what you are looking for and we will call you when it arrives.
+                    <?= e(t('listings.empty_lede')) ?>
                 </p>
                 <div class="mt-8 flex flex-wrap justify-center gap-3">
                     <a href="<?= e(url(current_path())) ?>"
@@ -109,7 +108,7 @@ $sorts = [
                     </a>
                     <a href="<?= e(url('/contact')) ?>"
                        class="rounded-full bg-brand-600 px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-brand-700">
-                        Register a requirement
+                        <?= e(t('location.missing_cta')) ?>
                     </a>
                 </div>
             </div>

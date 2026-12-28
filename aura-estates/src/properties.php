@@ -63,7 +63,6 @@ if (!function_exists('property_hydrate_all')) {
 }
 
 if (!function_exists('property_vocabulary')) {
-    /** The search vocabulary — districts, areas, types, ladders. */
     /**
      * The search vocabulary, with every label in the current language.
      *
@@ -125,11 +124,15 @@ if (!function_exists('property_area_label')) {
 }
 
 if (!function_exists('property_price_label')) {
-    /** Sale prices are absolute; rents are monthly. */
+    /** Sale prices are absolute; rents are monthly; 0 is "price on application". */
     function property_price_label(array $property): string
     {
+        if ((int) $property['price'] <= 0) {
+            return t('card.poa');
+        }
+
         return $property['intent'] === 'rent'
-            ? euro((int) $property['price']) . '/mo'
+            ? euro((int) $property['price']) . t('card.per_month')
             : euro((int) $property['price']);
     }
 }
@@ -154,11 +157,9 @@ if (!function_exists('property_filters_from_request')) {
      */
     function property_filters_from_request(array $query): array
     {
-        $int = static fn (string $key): ?int =>
-            isset($query[$key]) && $query[$key] !== '' ? (int) $query[$key] : null;
-
-        $str = static fn (string $key): ?string =>
-            isset($query[$key]) && trim((string) $query[$key]) !== '' ? trim((string) $query[$key]) : null;
+        // ?district[]=x reaches us as an array: not a value, so not a filter.
+        $str = static fn (string $key): ?string => input_string($query, $key) ?: null;
+        $int = static fn (string $key): ?int => $str($key) !== null ? (int) $str($key) : null;
 
         return [
             'intent'      => $str('intent'),
@@ -177,7 +178,7 @@ if (!function_exists('property_filters_from_request')) {
             'plot_max'    => $int('plot_max'),
             'condition'   => $str('condition'),
             'sort'        => $str('sort') ?? 'newest',
-            'page'        => max(1, (int) ($query['page'] ?? 1)),
+            'page'        => max(1, $int('page') ?? 1),
         ];
     }
 }
@@ -228,14 +229,14 @@ if (!function_exists('property_where')) {
                 $params[":{$key}_min"]     = (int) $f[$key . '_min'];
             }
             if (!empty($f[$key . '_max'])) {
-                $where[]                   = "$column <= :{$key}_max";
+                // 0 stands for "not given", which is not the same as small.
+                $where[]                   = "$column BETWEEN 1 AND :{$key}_max";
                 $params[":{$key}_max"]     = (int) $f[$key . '_max'];
             }
         }
 
         if (!empty($f['reference'])) {
-            $where[]            = '(ref LIKE :reference OR title LIKE :reference)';
-            $params[':reference'] = '%' . $f['reference'] . '%';
+            $where[] = 'id IN (' . implode(', ', property_ids_matching((string) $f['reference'])) . ')';
         }
 
         if (!empty($f['status'])) {
@@ -247,15 +248,89 @@ if (!function_exists('property_where')) {
     }
 }
 
-if (!function_exists('property_order')) {
-    function property_order(?string $sort): string
+if (!function_exists('property_ids_matching')) {
+    /**
+     * Listings whose reference or title, in any language, contains $text.
+     *
+     * Compared in PHP because SQLite's LIKE knows upper and lower case only
+     * for English letters, and because "jp 1042" has to find JP-1042.
+     *
+     * @return array<int, int>
+     */
+    function property_ids_matching(string $text): array
     {
-        return match ($sort) {
-            'price-asc'  => 'ORDER BY price ASC',
-            'price-desc' => 'ORDER BY price DESC',
-            'beds-desc'  => 'ORDER BY beds DESC, price DESC',
-            'oldest'     => 'ORDER BY created_at ASC',
-            default      => 'ORDER BY featured DESC, created_at DESC',
+        $needle = search_key($text);
+        if ($needle === '') {
+            return [];
+        }
+
+        $rows = db()->query(
+            "SELECT id, ref, title FROM properties
+             UNION ALL
+             SELECT entity_id, '', value FROM translations WHERE entity = 'property' AND field = 'title'"
+        )->fetchAll();
+
+        $ids = [];
+        foreach ($rows as $row) {
+            if (str_contains(search_key($row['ref']), $needle) || str_contains(search_key($row['title']), $needle)) {
+                $ids[(int) $row['id']] = (int) $row['id'];
+            }
+        }
+
+        return array_values($ids);
+    }
+}
+
+if (!function_exists('property_find_by_reference')) {
+    /**
+     * The public listing a typed reference means: "JP-1042", "jp1042" or just
+     * "1042" when only one listing has that number. Null for anything else.
+     */
+    function property_find_by_reference(string $text): ?array
+    {
+        $typed = search_key($text);
+        if ($typed === '') {
+            return null;
+        }
+
+        $exact  = [];
+        $number = [];
+        foreach (db()->query("SELECT * FROM properties WHERE status <> 'draft'")->fetchAll() as $row) {
+            $ref = search_key($row['ref']);
+            if ($ref === $typed) {
+                $exact[] = $row;
+            } elseif (ctype_digit($typed) && ltrim(preg_replace('/\D+/', '', $ref) ?? '', '0') === ltrim($typed, '0')) {
+                $number[] = $row;
+            }
+        }
+        $found = $exact ?: $number;
+
+        return count($found) === 1 ? property_hydrate($found[0]) : null;
+    }
+}
+
+if (!function_exists('property_on_market_sql')) {
+    /**
+     * What counts as "for sale" or "to rent" wherever a number is shown. An
+     * accepted offer can still fall through; sold and let listings stay on the
+     * site as a record, but no total includes them.
+     */
+    function property_on_market_sql(): string
+    {
+        return "status IN ('published', 'under-offer')";
+    }
+}
+
+if (!function_exists('property_order')) {
+    /** Listings without a price sort after those with one, either way round. */
+    function property_order(?string $sort, bool $soldLast = true): string
+    {
+        return 'ORDER BY ' . ($soldLast ? "(status IN ('sold', 'let')), " : '') . match ($sort) {
+            'price-asc'  => '(price = 0), price ASC, id DESC',
+            'price-desc' => 'price DESC, id DESC',
+            'beds-desc'  => 'beds DESC, price DESC, id DESC',
+            'oldest'     => 'created_at ASC, id ASC',
+            default      => 'featured DESC, created_at DESC, id DESC',
         };
     }
 }
@@ -263,21 +338,27 @@ if (!function_exists('property_order')) {
 if (!function_exists('properties_search')) {
     /**
      * Filtered, sorted, paginated listings.
+     *
+     * On the public site sold and let listings are among the items, last, but
+     * not in 'total': the heading says how many are for sale.
      * Returns ['items' => [...], 'total' => int, 'pages' => int, 'page' => int].
      */
     function properties_search(array $filters, int $perPage = 9, bool $publicOnly = true): array
     {
         [$where, $params] = property_where($filters, $publicOnly);
 
-        $countStmt = db()->prepare("SELECT COUNT(*) FROM properties $where");
+        $countStmt = db()->prepare(
+            'SELECT COUNT(*) AS shown, COALESCE(SUM(' . property_on_market_sql() . "), 0) AS listed FROM properties $where"
+        );
         $countStmt->execute($params);
-        $total = (int) $countStmt->fetchColumn();
+        $count = $countStmt->fetch();
+        $total = (int) ($publicOnly ? $count['listed'] : $count['shown']);
 
-        $pages  = max(1, (int) ceil($total / $perPage));
+        $pages  = max(1, (int) ceil((int) $count['shown'] / $perPage));
         $page   = min(max(1, (int) ($filters['page'] ?? 1)), $pages);
         $offset = ($page - 1) * $perPage;
 
-        $order = property_order($filters['sort'] ?? null);
+        $order = property_order($filters['sort'] ?? null, $publicOnly);
         $stmt  = db()->prepare("SELECT * FROM properties $where $order LIMIT $perPage OFFSET $offset");
         $stmt->execute($params);
 
@@ -319,11 +400,17 @@ if (!function_exists('property_find')) {
 if (!function_exists('property_find_by_slug')) {
     function property_find_by_slug(string $slug): ?array
     {
-        $stmt = db()->prepare('SELECT * FROM properties WHERE slug = ? OR ref = ?');
-        $stmt->execute([$slug, strtoupper($slug)]);
+        $stmt = db()->prepare('SELECT * FROM properties WHERE slug = ? OR ref = ? ORDER BY (slug = ?) DESC LIMIT 1');
+        $stmt->execute([$slug, strtoupper($slug), $slug]);
         $row = $stmt->fetch();
+        if ($row) {
+            return property_hydrate($row);
+        }
 
-        return $row ? property_hydrate($row) : null;
+        // Renamed since: the page notices the difference and redirects.
+        $id = slug_former_owner('property', $slug);
+
+        return $id !== null ? property_find($id) : null;
     }
 }
 
@@ -385,6 +472,11 @@ if (!function_exists('property_save')) {
             return (int) db()->lastInsertId();
         }
 
+        $old = db()->prepare('SELECT slug FROM properties WHERE id = ?');
+        $old->execute([$id]);
+        slug_changed('property', $id, (string) $old->fetchColumn(), (string) $row['slug']);
+        $old->closeCursor();
+
         $row['updated_at'] = now();
         $assignments = implode(', ', array_map(static fn ($n) => "$n = :$n", array_keys($row)));
 
@@ -399,10 +491,53 @@ if (!function_exists('property_save')) {
 }
 
 if (!function_exists('property_delete')) {
+    /** Remove a listing with its photographs, translations and old addresses. */
     function property_delete(int $id): void
     {
-        $stmt = db()->prepare('DELETE FROM properties WHERE id = ?');
-        $stmt->execute([$id]);
+        $property = property_find($id);
+        if (!$property) {
+            return;
+        }
+        $photos = property_images($property);
+
+        // property_images rows go with the listing (ON DELETE CASCADE).
+        db()->prepare('DELETE FROM properties WHERE id = ?')->execute([$id]);
+        db()->prepare("DELETE FROM slug_history WHERE entity = 'property' AND entity_id = ?")->execute([$id]);
+        translation_delete_for('property', $id);
+
+        upload_discard($photos);
+    }
+}
+
+if (!function_exists('property_images')) {
+    /**
+     * Every photograph of a listing, cover first, as stored image references
+     * for image_url(). The cover is also kept in properties.image, which is
+     * all that cards need; a listing from before the gallery has only that.
+     *
+     * @return array<int, string>
+     */
+    function property_images(array $property): array
+    {
+        $stmt = db()->prepare('SELECT path FROM property_images WHERE property_id = ? ORDER BY sort_order, id');
+        $stmt->execute([(int) ($property['id'] ?? 0)]);
+        $paths = array_merge([(string) ($property['image'] ?? '')], $stmt->fetchAll(PDO::FETCH_COLUMN));
+
+        return array_values(array_unique(array_filter($paths, static fn (string $p): bool => trim($p) !== '')));
+    }
+}
+
+if (!function_exists('property_images_save')) {
+    /** Replace a listing's gallery; the first of $paths becomes the cover. */
+    function property_images_save(int $id, array $paths): void
+    {
+        db()->prepare('DELETE FROM property_images WHERE property_id = ?')->execute([$id]);
+        $insert = db()->prepare('INSERT INTO property_images (property_id, path, sort_order) VALUES (?, ?, ?)');
+        foreach (array_values($paths) as $order => $path) {
+            $insert->execute([$id, $path, $order]);
+        }
+
+        db()->prepare('UPDATE properties SET image = ? WHERE id = ?')->execute([$paths[0] ?? '', $id]);
     }
 }
 
@@ -419,31 +554,23 @@ if (!function_exists('property_next_ref')) {
 }
 
 if (!function_exists('property_unique_slug')) {
-    function property_unique_slug(string $title, ?int $ignoreId = null): string
+    /** $ref names the page when the title has no letters to make a slug of. */
+    function property_unique_slug(string $title, ?int $ignoreId = null, string $ref = 'item'): string
     {
-        $base = slugify($title);
-        $slug = $base;
-        $n    = 2;
-
-        while (true) {
-            $stmt = db()->prepare('SELECT id FROM properties WHERE slug = ? AND id IS NOT ?');
-            $stmt->execute([$slug, $ignoreId]);
-            if (!$stmt->fetchColumn()) {
-                return $slug;
-            }
-            $slug = $base . '-' . $n++;
-        }
+        return unique_slug('properties', 'property', $title, $ignoreId, $ref);
     }
 }
 
 if (!function_exists('property_counts')) {
-    /** Dashboard tallies. */
+    /** Tallies for the dashboard and the home page. */
     function property_counts(): array
     {
+        $listed = property_on_market_sql();
+
         return [
             'total'     => (int) db()->query('SELECT COUNT(*) FROM properties')->fetchColumn(),
-            'sale'      => (int) db()->query("SELECT COUNT(*) FROM properties WHERE intent = 'sale' AND status = 'published'")->fetchColumn(),
-            'rent'      => (int) db()->query("SELECT COUNT(*) FROM properties WHERE intent = 'rent' AND status = 'published'")->fetchColumn(),
+            'sale'      => (int) db()->query("SELECT COUNT(*) FROM properties WHERE intent = 'sale' AND $listed")->fetchColumn(),
+            'rent'      => (int) db()->query("SELECT COUNT(*) FROM properties WHERE intent = 'rent' AND $listed")->fetchColumn(),
             'draft'     => (int) db()->query("SELECT COUNT(*) FROM properties WHERE status = 'draft'")->fetchColumn(),
         ];
     }

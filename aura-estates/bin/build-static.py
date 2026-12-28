@@ -190,7 +190,14 @@ def main() -> None:
         finally:
             server.terminate()
 
-    (out / "assets").mkdir(exist_ok=True)
+    # The crawl only finds what the HTML names. Fonts are named in the
+    # stylesheet, so the folder is copied whole rather than file by file.
+    shutil.copytree(
+        APP_DIR / "assets",
+        out / "assets",
+        ignore=shutil.ignore_patterns("tailwind.src.css", ".DS_Store"),
+        dirs_exist_ok=True,
+    )
     shutil.copy2(Path(__file__).with_name("static-preview.js"), out / "assets" / "static-preview.js")
     (out / ".nojekyll").write_text("")   # serve files as-is; no Jekyll pass
 

@@ -40,10 +40,31 @@
     close.setAttribute('aria-label', '×');
     close.textContent = '×';
     close.style.cssText = 'background:none;border:0;color:inherit;font-size:20px;line-height:1;cursor:pointer;padding:0 4px';
-    close.addEventListener('click', function () { banner.remove(); });
     banner.appendChild(text);
     banner.appendChild(close);
     document.body.appendChild(banner);
+
+    /* Keep it clear of the Call / Enquire bar on a property page, and leave
+       room under the footer so its last lines can still be read. */
+    var bar = document.querySelector('[data-action-bar]');
+    var footer = document.querySelector('footer');
+    function place() {
+        var above = bar ? Math.max(0, window.innerHeight - bar.getBoundingClientRect().top) : 0;
+        if (!bar || !bar.offsetHeight || above > bar.offsetHeight + 1) { above = 0; }
+        banner.style.bottom = (above + 16) + 'px';
+        if (footer) { footer.style.paddingBottom = (banner.offsetHeight + 32) + 'px'; }
+    }
+    place();
+    window.addEventListener('scroll', place, { passive: true });
+    window.addEventListener('resize', place);
+    if (bar) { bar.addEventListener('transitionend', place); }
+    close.addEventListener('click', function () {
+        window.removeEventListener('scroll', place);
+        window.removeEventListener('resize', place);
+        if (bar) { bar.removeEventListener('transitionend', place); }
+        if (footer) { footer.style.paddingBottom = ''; }
+        banner.remove();
+    });
 
     /* 2. Forms that post to the server: explain instead of failing. */
     document.querySelectorAll('form').forEach(function (form) {

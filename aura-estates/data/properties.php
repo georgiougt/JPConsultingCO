@@ -67,7 +67,7 @@ return [
             'baths'     => 3,
             'area'      => 320,
             'plot'      => 960,
-            'badges'    => ['Sea View', 'Rental Yield 5.2%'],
+            'badges'    => ['Sea View', 'Courtyard'],
             'image'     => 'https://images.pexels.com/photos/1029599/pexels-photo-1029599.jpeg',
             'blurb'     => 'Shaded courtyard villa a short walk from the Blue Flag beaches of Coral Bay.',
         ],
@@ -86,11 +86,11 @@ return [
         ],
     ],
 
-    // The figures are numerals in every language; the words come from the
-    // catalogue. '2 months' and '340 days' carry a noun, so those are keyed too.
+    // All four headings come from the catalogue: thousands are separated
+    // differently in each language, and two of the four are words.
     'lifestyle' => [
         [
-            'stat'  => '€300,000',
+            'stat'  => t('perk.1_stat'),
             'title' => t('perk.1_title'),
             'copy'  => t('perk.1_copy'),
         ],

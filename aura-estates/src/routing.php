@@ -29,6 +29,7 @@ if (!function_exists('resolve_route')) {
             '/about'    => 'about.php',
             '/blog'     => 'blog.php',
             '/contact'  => 'contact.php',
+            '/privacy'  => 'privacy.php',
             '/search'   => 'search.php',
         ];
 
