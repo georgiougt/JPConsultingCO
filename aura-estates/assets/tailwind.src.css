@@ -152,6 +152,52 @@ p { text-wrap: pretty; }
 /* Things that do nothing without a script are not offered without one. */
 html:not(.js) .js-only { display: none; }
 .js #hero-search-advanced[data-open="false"] { display: none; }
+/* Kinds and zones wait for the type they belong to; without script all show. */
+.js [data-for-type][data-idle], .js .pill[data-idle] { display: none; }
+
+/* Pickers: a <details> that looks like the selects beside it. */
+.picker > summary { list-style: none; cursor: pointer; outline: none; }
+.picker > summary::-webkit-details-marker { display: none; }
+.picker-panel { margin-top: .5rem; background: #fff; color: #1c1917; }
+.picker-options { max-height: 18rem; overflow-y: auto; overscroll-behavior: contain; padding: .375rem 0; }
+.picker-options legend { padding: .625rem 1rem .25rem; font-size: .75rem; font-weight: 600; color: #7a5313; }
+.picker-option { display: flex; align-items: center; gap: .75rem; padding: .5rem 1rem; font-size: .9375rem; line-height: 1.35; cursor: pointer; }
+.picker-option:hover { background: #fbf9f5; }
+.picker-option[hidden], .picker-options fieldset[hidden] { display: none; }
+.picker-option:has(:focus-visible) { outline: 2px solid #946619; outline-offset: -2px; }
+.picker-option input, .pill input { accent-color: #946619; }
+.picker-option input { width: 1.0625rem; height: 1.0625rem; flex: none; }
+.js .picker-panel {
+    position: fixed; z-index: 70; inset: auto 0 0; margin: 0; display: flex; flex-direction: column;
+    max-height: 82svh; padding-bottom: env(safe-area-inset-bottom);
+    border-radius: 1.25rem 1.25rem 0 0; box-shadow: 0 0 0 100vmax rgb(28 25 23 / .55);
+}
+.js .picker-options { max-height: none; flex: 1 1 auto; }
+@media (min-width: 640px) {
+    .js .picker-panel {
+        position: absolute; z-index: 40; inset: calc(100% + .625rem) auto auto 0;
+        width: max(100%, 19rem); max-height: 24rem; padding-bottom: 0;
+        border-radius: 1rem; box-shadow: 0 0 0 1px #e7e5e4, 0 24px 48px -12px rgb(28 25 23 / .35);
+    }
+    .picker-option { font-size: .875rem; }
+}
+
+/* Street map: our own pin, so that Leaflet needs no picture files. */
+.map-pin { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 40'%3E%3Cpath d='M14 38.5S26 23 26 14A12 12 0 1 0 2 14c0 9 12 24.500 12 24.500Z' fill='%231c1917' stroke='%23fff' stroke-width='2'/%3E%3Ccircle cx='14' cy='14' r='4.500' fill='%23d8c8a8'/%3E%3C/svg%3E") center / contain no-repeat; }
+.leaflet-container { font-family: inherit !important; }
+
+/* Photographs in the property form. */
+.photo-tile { border-radius: .75rem; background: #fafaf9; padding: .5rem; box-shadow: 0 0 0 1px #e7e5e4; cursor: grab; }
+.photo-tile.is-held { opacity: .4; }
+.photo-tile.is-waiting { cursor: progress; animation: photo-wait 1.2s ease-in-out infinite alternate; }
+@keyframes photo-wait { to { opacity: .45; } }
+
+.pill { position: relative; display: inline-flex; cursor: pointer; }
+.pill input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+.pill span { border: 1px solid #a8a29e; border-radius: 9999px; padding: .5rem .875rem; font-size: .8125rem; line-height: 1.25; font-weight: 500; color: #44403c; transition: background-color .2s, color .2s, border-color .2s; }
+.pill:hover span { border-color: #946619; color: #7a5313; }
+.pill input:checked + span { background: #1c1917; border-color: #1c1917; color: #fff; }
+.pill input:focus-visible + span { outline: 2px solid #946619; outline-offset: 2px; }
 
 /* On a phone the register's search folds away behind one button. */
 @media (max-width: 639px) {

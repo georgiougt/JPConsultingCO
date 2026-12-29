@@ -300,6 +300,22 @@ makes these pages rank rather than the template around them.
 `wordmark()` in `src/helpers.php`, and `ref_prefix` starts new listing references
 (REM-1043). The database file keeps its old name so that existing data is found.
 
+**Search.** Types, kinds, zones, conditions and the price steps are in `data/search.php`
+(labels in `lang/`); the 267 areas, in three languages, are in `data/areas.php`. District and
+area take several answers (`?district[]=limassol&area[]=marina`); areas narrow their own
+district only.
+
+**Photographs and video.** A listing takes up to 30 photographs and one video of two minutes.
+The form sends each photograph on its own to `admin/media.php`, which stores it as WebP. The
+video is converted in the editor's browser (H.264, 720p, about 2 Mbit/s; `assets/admin-media.js`
+with the Mediabunny library) because shared hosting has no ffmpeg, then sent in pieces of up to
+4 MB. Files whose form was never saved are deleted after two days. Visitors download a video
+only when they press play.
+
+**Maps.** The map is drawn by Leaflet from OpenStreetMap's own tile server, when the visitor
+asks for it. That server is free for light use; for a busy site point `MAP_TILES` in
+`src/seo.php` at a paid provider. In "roughly" mode the page never contains the real position.
+
 **Home page photograph.** `assets/images/limassol-seafront*.webp`, from Pexels photo
 8332870 by Mikhail Nilov (free for commercial use), recoloured to golden hour. It was
 taken while the One tower was still under construction, cranes included. To replace

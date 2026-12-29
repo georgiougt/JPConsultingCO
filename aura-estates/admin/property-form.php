@@ -27,7 +27,14 @@ $form = $property ?? [
     'status'      => 'draft',
     'district'    => '',
     'area'        => '',
-    'type'        => 'villa',
+    'type'        => 'house',
+    'subtype'     => '',
+    'zoning'      => '',
+    'lat'         => null,
+    'lng'         => null,
+    'map_mode'    => 'off',
+    'video'       => '',
+    'video_poster' => '',
     'price'       => '',
     'beds'        => 3,
     'baths'       => 2,
@@ -44,7 +51,10 @@ $form = $property ?? [
 $errors  = [];
 $problem = admin_post_problem();
 $photos  = $property ? property_images($property) : [];
+$saved   = $photos;  // what the listing has now, before anything in this form
 $deleted = [];
+$where   = $property && $property['lat'] !== null ? $property['lat'] . ', ' . $property['lng'] : '';
+$newVideo = $newPoster = '';
 
 /* Photographs are named in the form by a short key, not by their path. */
 $photoKey = static fn (string $path): string => substr(md5($path), 0, 12);
@@ -58,6 +68,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $_POST) {
         'district'    => input_string($_POST, 'district'),
         'area'        => input_string($_POST, 'area'),
         'type'        => input_string($_POST, 'type'),
+        'subtype'     => input_string($_POST, 'subtype'),
+        'zoning'      => input_string($_POST, 'zoning'),
+        'map_mode'    => input_string($_POST, 'map_mode'),
         'price'       => input_string($_POST, 'price'),
         'beds'        => input_string($_POST, 'beds'),
         'baths'       => input_string($_POST, 'baths'),
@@ -73,7 +86,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $_POST) {
 
     /* The gallery as asked for: new order, cover first, less the ticked ones.
        A photograph the form does not mention was added elsewhere meanwhile
-       and stays, at the end. */
+       and stays, at the end. New ones were sent ahead (admin/media.php). */
+    $new     = pending_known(is_array($_POST['photo_added'] ?? null) ? $_POST['photo_added'] : []);
+    $photos  = array_values(array_unique(array_merge($photos, $new)));
     $order = is_array($_POST['photo_order'] ?? null) ? $_POST['photo_order'] : [];
     $rank  = [];
     foreach ($photos as $i => $path) {
@@ -95,6 +110,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $_POST) {
         static fn (string $path): bool => isset($_POST['photo_delete']) && is_array($_POST['photo_delete'])
             && in_array($photoKey($path), $_POST['photo_delete'], true)
     ));
+
+    /* The video, sent ahead in the same way. */
+    $newVideo  = pending_known([input_string($_POST, 'video_added')])[0] ?? '';
+    $newPoster = $newVideo !== '' ? pending_known([input_string($_POST, 'poster_added')])[0] ?? '' : '';
+    $dropVideo = isset($_POST['video_delete']) && $newVideo === '';
+    $form['video']        = $newVideo !== '' ? $newVideo : ($dropVideo ? '' : (string) ($property['video'] ?? ''));
+    $form['video_poster'] = $newVideo !== '' ? $newPoster : ($dropVideo ? '' : (string) ($property['video_poster'] ?? ''));
+
+    /* The place on the map. */
+    $where = input_string($_POST, 'coordinates');
+    $spot  = coordinates_parse($where);
+    [$form['lat'], $form['lng']] = $spot ?? [null, null];
 
     if ($problem === '') {
         /* Validation. The browser checks most of this first; nothing here relies on it. */
@@ -133,6 +160,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $_POST) {
         if (!isset($vocab['types'][$form['type']])) {
             $errors['type'] = 'Choose a type.';
         }
+        // Left over from another type: not an error, just no longer true.
+        if (!isset($vocab['subtypes'][$form['type']][$form['subtype']])) {
+            $form['subtype'] = '';
+        }
+        if ($form['type'] !== 'plot' || !isset($vocab['zonings'][$form['zoning']])) {
+            $form['zoning'] = '';
+        }
+        if (!in_array($form['map_mode'], ['area', 'exact'], true)) {
+            $form['map_mode'] = 'off';
+        }
+        if ($where !== '' && !$spot) {
+            $errors['coordinates'] = 'That is not a place in Cyprus. Click on the map, or paste the numbers Google Maps gives, such as 34.7071, 33.0226. Its short links (maps.app.goo.gl) do not contain them.';
+        } elseif ($form['map_mode'] !== 'off' && !$spot) {
+            $errors['coordinates'] = 'Click on the map to say where the property is, or choose “No map”.';
+        }
         if ($form['condition'] === 'any' || !isset($vocab['conditions'][$form['condition']])) {
             $errors['condition'] = 'Choose a condition.';
         }
@@ -145,6 +187,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $_POST) {
 
         /* Photographs last: nothing is written to disk for a form that goes back. */
         $sent  = count(upload_files('photos'));
+        if (count($shown) - count($deleted) + $sent > PROPERTY_MAX_PHOTOS) {
+            $errors['photos'] = 'A listing takes up to ' . PROPERTY_MAX_PHOTOS . ' photographs. Delete some first.';
+        }
         $added = $errors ? ['paths' => [], 'error' => ''] : upload_store('photos', $form['ref']);
         if ($added['error'] !== '') {
             $errors['photos'] = $added['error'];
@@ -160,12 +205,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $_POST) {
             $form['year_built'] = $form['year_built'] !== '' ? (int) $form['year_built'] : null;
 
             try {
-                $savedId = db_transaction(static function () use ($form, $isEdit, $id, $property, $shown, $deleted, $added): int {
+                $savedId = db_transaction(static function () use ($form, $isEdit, $id, $property, $shown, $deleted, $added, $new, $newVideo, $newPoster): int {
+                    // Whatever was sent ahead becomes this listing's, once.
+                    if (!pending_claim(array_merge($new, array_filter([$newVideo, $newPoster])))) {
+                        throw new RuntimeException('A photograph of this form was saved or cleared away meanwhile.');
+                    }
+
                     // Read again under the lock: someone else may have added or
                     // deleted a photograph since the form was opened.
                     $current = $isEdit && ($row = property_find($id)) ? property_images($row) : [];
                     $gallery = array_merge(
-                        array_values(array_intersect(array_diff($shown, $deleted), $current)),
+                        array_values(array_intersect(array_diff($shown, $deleted), array_merge($current, $new))),
                         array_values(array_diff($current, $shown)),
                         $added['paths']
                     );
@@ -190,6 +240,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $_POST) {
 
             // Only now that nothing refers to them any more.
             upload_discard($deleted);
+            if ($property && $form['video'] !== $property['video']) {
+                upload_discard([$property['video'], $property['video_poster']]);
+            }
 
             $message = ($isEdit ? 'Saved ' : 'Added ') . $form['ref'] . ' — ' . $form['title'] . '.';
             if ($sent > 0 && $sent >= (int) ini_get('max_file_uploads')) {
@@ -218,7 +271,7 @@ admin_page(
             : 'New listings start as a draft and stay off the public site until you publish them.',
         'actions' => '<a href="' . e(url('/admin/properties')) . '" class="rounded-full border border-stone-300 px-5 py-2.5 text-sm font-medium text-stone-700 transition-colors hover:border-brand-600 hover:text-brand-700">Back to the list</a>',
     ],
-    static function () use ($form, $errors, $problem, $vocab, $isEdit, $id, $translationValues, $photos, $photoKey, $deleted): void {
+    static function () use ($form, $errors, $problem, $vocab, $isEdit, $id, $translationValues, $photos, $photoKey, $deleted, $saved, $where, $newVideo, $newPoster): void {
         $err = static function (string $key) use ($errors): string {
             return isset($errors[$key])
                 ? '<p class="mt-1.5 text-xs font-medium text-red-700">' . e($errors[$key]) . '</p>'
@@ -233,7 +286,7 @@ admin_page(
 
         <?php admin_problem_box($errors ? 'Nothing was saved — please correct the fields marked below.' : $problem); ?>
 
-        <form method="post" enctype="multipart/form-data" class="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+        <form method="post" enctype="multipart/form-data" id="property-form" class="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
             <?= csrf_field() ?>
 
             <!-- Main details -->
@@ -336,6 +389,35 @@ admin_page(
                             });
                         })();
                     </script>
+
+                    <div class="mt-6 border-t border-stone-100 pt-5">
+                        <fieldset>
+                            <legend class="adm-label">Map on the property page</legend>
+                            <div class="mt-2 flex flex-wrap gap-x-6 gap-y-2 text-sm text-stone-800">
+                                <?php foreach ([
+                                    'off'   => 'No map',
+                                    'area'  => 'Roughly: a circle around the neighbourhood',
+                                    'exact' => 'The exact spot',
+                                ] as $mode => $label): ?>
+                                    <label class="flex items-center gap-2">
+                                        <input type="radio" name="map_mode" value="<?= $mode ?>" <?= $form['map_mode'] === $mode ? 'checked' : '' ?>>
+                                        <?= e($label) ?>
+                                    </label>
+                                <?php endforeach; ?>
+                            </div>
+                        </fieldset>
+                        <div id="pin-map" class="relative z-0 mt-4 h-80 overflow-hidden rounded-xl bg-sand-100 ring-1 ring-stone-200"></div>
+                        <label class="mt-4 block">
+                            <span class="adm-label">Place on the map</span>
+                            <input type="text" name="coordinates" value="<?= e($where) ?>" autocomplete="off"
+                                   placeholder="34.7071, 33.0226" class="adm-input <?= $ring('coordinates') ?>">
+                            <?= $err('coordinates') ?>
+                            <span class="mt-1.5 block text-xs text-stone-500">
+                                Click on the map to drop the pin and drag it to move it. Or, in Google Maps, right-click the
+                                property, click the numbers to copy them, and paste them here.
+                            </span>
+                        </label>
+                    </div>
                 </section>
 
                 <section class="rounded-2xl bg-white p-6 ring-1 ring-stone-200">
@@ -350,6 +432,32 @@ admin_page(
                                 <?php endforeach; ?>
                             </select>
                             <?= $err('type') ?>
+                        </label>
+
+                        <label data-kind>
+                            <span class="adm-label">Kind</span>
+                            <select name="subtype" id="subtype" class="adm-input cursor-pointer">
+                                <option value="">Not stated</option>
+                                <?php foreach ($vocab['subtypes'] as $type => $kinds): ?>
+                                    <optgroup label="<?= e($vocab['types'][$type]) ?>">
+                                        <?php foreach ($kinds as $key => $label): ?>
+                                            <option value="<?= e($key) ?>" <?= $form['subtype'] === $key ? 'selected' : '' ?>><?= e($label) ?></option>
+                                        <?php endforeach; ?>
+                                    </optgroup>
+                                <?php endforeach; ?>
+                            </select>
+                            <span class="mt-1.5 block text-xs text-stone-500">Shown instead of the type, for example “Villa”.</span>
+                        </label>
+
+                        <label data-zone>
+                            <span class="adm-label">Planning zone</span>
+                            <select name="zoning" class="adm-input cursor-pointer">
+                                <option value="">Not stated</option>
+                                <?php foreach ($vocab['zonings'] as $key => $label): ?>
+                                    <option value="<?= e($key) ?>" <?= $form['zoning'] === $key ? 'selected' : '' ?>><?= e($label) ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                            <span class="mt-1.5 block text-xs text-stone-500">For land only.</span>
                         </label>
 
                         <label>
@@ -417,93 +525,145 @@ admin_page(
                     </div>
 
                     <script>
-                        /* Land has no rooms: do not leave a new listing's 3 and 2 on it. */
-                        document.getElementById('type').addEventListener('change', function () {
-                            if (this.value === 'plot') {
-                                document.getElementById('beds').value = 0;
-                                document.getElementById('baths').value = 0;
-                            }
-                        });
-                    </script>
-                </section>
-
-                <section class="rounded-2xl bg-white p-6 ring-1 ring-stone-200">
-                    <h2 class="font-display text-lg font-medium text-stone-900">Photographs</h2>
-                    <p class="mt-1.5 text-sm text-stone-600">
-                        The first one is the cover, shown on every card. Changes here take effect when you save.
-                    </p>
-
-                    <?php if ($photos): ?>
-                        <ol class="mt-5 grid grid-cols-2 gap-4 sm:grid-cols-3" id="photo-list">
-                            <?php foreach ($photos as $i => $path): ?>
-                                <?php $key = $photoKey($path); $label = 'photograph ' . ($i + 1); ?>
-                                <li class="rounded-xl bg-stone-50 p-2 ring-1 ring-stone-200">
-                                    <img src="<?= e(image_url($path, 400, 300)) ?>" alt="<?= e(ucfirst($label)) ?>" loading="lazy"
-                                         class="aspect-[4/3] w-full rounded-lg bg-sand-100 object-cover">
-                                    <div class="mt-2 space-y-2 px-1 text-xs text-stone-700">
-                                        <label class="flex items-center gap-2">
-                                            <input type="radio" name="photo_cover" value="<?= e($key) ?>" <?= $i === 0 ? 'checked' : '' ?>>
-                                            Cover<span class="sr-only">: <?= e($label) ?></span>
-                                        </label>
-                                        <label class="flex items-center gap-2">
-                                            Position
-                                            <input type="number" name="photo_order[<?= e($key) ?>]" value="<?= $i + 1 ?>" min="1" max="<?= count($photos) ?>"
-                                                   aria-label="Position of <?= e($label) ?>"
-                                                   class="w-14 rounded-md border border-stone-300 bg-white px-2 py-1">
-                                        </label>
-                                        <label class="flex items-center gap-2 text-red-700">
-                                            <input type="checkbox" name="photo_delete[]" value="<?= e($key) ?>" <?= in_array($path, $deleted, true) ? 'checked' : '' ?>>
-                                            Delete<span class="sr-only"> <?= e($label) ?></span>
-                                        </label>
-                                    </div>
-                                </li>
-                            <?php endforeach; ?>
-                        </ol>
-                    <?php endif; ?>
-
-                    <label class="mt-5 block">
-                        <span class="adm-label"><?= $photos ? 'Add photographs' : 'Choose photographs' ?></span>
-                        <input type="file" name="photos[]" multiple data-photos="" accept="image/jpeg,image/png,image/webp"
-                               class="block w-full text-sm text-stone-600 file:mr-3 file:rounded-full file:border-0 file:bg-stone-900 file:px-4 file:py-2 file:text-xs file:font-semibold file:text-white hover:file:bg-stone-800">
-                        <?= $err('photos') ?>
-                        <span class="mt-2 block text-xs text-stone-500">
-                            JPEG, PNG or WebP, up to <?= e(upload_size_label(upload_limit())) ?> each and
-                            <?= (int) ini_get('max_file_uploads') ?> at a time. Landscape works best. They are resized
-                            for the web, and the location a phone stores in them is removed.
-                        </span>
-                    </label>
-
-                    <script>
-                        /* Moving a photograph renumbers the others, and position 1 and the
-                           cover are the same thing. Without this script the numbers and the
-                           buttons still work; the server sorts it out on saving. */
                         (function () {
-                            var list = document.getElementById('photo-list');
-                            if (!list) { return; }
+                            var type   = document.getElementById('type');
+                            var kind   = document.getElementById('subtype');
+                            var groups = Array.prototype.slice.call(kind.querySelectorAll('optgroup'));
 
-                            var renumber = function () {
-                                Array.prototype.forEach.call(list.children, function (item, i) {
-                                    item.querySelector('input[type=number]').value = i + 1;
-                                    item.querySelector('input[type=radio]').checked = i === 0;
+                            /* Only the kinds of the chosen type, and a zone for land only. */
+                            var follow = function () {
+                                var name = type.options[type.selectedIndex].text;
+                                var mine = false;
+                                groups.forEach(function (group) {
+                                    if (group.label === name) { kind.appendChild(group); mine = true; } else { group.remove(); }
                                 });
+                                document.querySelector('[data-kind]').hidden = !mine;
+                                document.querySelector('[data-zone]').hidden = type.value !== 'plot';
                             };
-                            list.addEventListener('change', function (event) {
-                                var item = event.target.closest('li');
-                                if (event.target.type === 'radio') {
-                                    list.insertBefore(item, list.firstElementChild);
-                                } else if (event.target.type === 'number') {
-                                    var place = Math.max(1, Math.min(list.children.length, parseInt(event.target.value, 10) || 1));
-                                    list.removeChild(item);
-                                    list.insertBefore(item, list.children[place - 1] || null);
-                                } else {
-                                    return;
+                            follow();
+                            type.addEventListener('change', function () {
+                                kind.value = '';
+                                follow();
+                                /* Land has no rooms: do not leave a new listing's 3 and 2 on it. */
+                                if (type.value === 'plot') {
+                                    document.getElementById('beds').value = 0;
+                                    document.getElementById('baths').value = 0;
                                 }
-                                renumber();
-                                event.target.focus();
                             });
                         })();
                     </script>
                 </section>
+
+                <section class="rounded-2xl bg-white p-6 ring-1 ring-stone-200">
+                    <div class="flex items-baseline justify-between gap-4">
+                        <h2 class="font-display text-lg font-medium text-stone-900">Photographs</h2>
+                        <span class="text-sm text-stone-600" id="photo-count"><?= count($photos) ?> of <?= PROPERTY_MAX_PHOTOS ?></span>
+                    </div>
+                    <p class="mt-1.5 text-sm text-stone-600">
+                        The first one is the cover, shown on every card. Drag them into order, or type a position.
+                        Changes here take effect when you save.
+                    </p>
+
+                    <?php
+                    /** One photograph; $path '' is the blank that new ones are made from. */
+                    $tile = static function (string $path, int $i) use ($photoKey, $photos, $deleted, $saved): void {
+                        $key   = $path !== '' ? $photoKey($path) : '';
+                        $label = $path !== '' ? 'photograph ' . ($i + 1) : 'new photograph';
+                        ?>
+                        <li class="photo-tile" draggable="true">
+                            <img src="<?= $path !== '' ? e(image_url($path, 400, 300)) : 'data:,' ?>" alt="<?= e(ucfirst($label)) ?>" loading="lazy" draggable="false"
+                                 class="aspect-[4/3] w-full rounded-lg bg-sand-100 object-cover">
+                            <?php if ($path === '' || !in_array($path, $saved, true)): ?>
+                                <input type="hidden" name="photo_added[]" value="<?= e($path) ?>">
+                            <?php endif; ?>
+                            <div class="mt-2 space-y-2 px-1 text-xs text-stone-700">
+                                <label class="flex items-center gap-2">
+                                    <input type="radio" name="photo_cover" value="<?= e($key) ?>" <?= $i === 0 ? 'checked' : '' ?>>
+                                    Cover<span class="sr-only">: <?= e($label) ?></span>
+                                </label>
+                                <label class="flex items-center gap-2">
+                                    Position
+                                    <input type="number" name="photo_order[<?= e($key) ?>]" value="<?= $i + 1 ?>" min="1" max="<?= count($photos) ?>"
+                                           aria-label="Position of <?= e($label) ?>"
+                                           class="w-14 rounded-md border border-stone-300 bg-white px-2 py-1">
+                                </label>
+                                <label class="flex items-center gap-2 text-red-700">
+                                    <input type="checkbox" name="photo_delete[]" value="<?= e($key) ?>" <?= in_array($path, $deleted, true) ? 'checked' : '' ?>>
+                                    Delete<span class="sr-only"> <?= e($label) ?></span>
+                                </label>
+                            </div>
+                        </li>
+                        <?php
+                    };
+                    ?>
+                    <ol class="mt-5 grid grid-cols-2 gap-4 sm:grid-cols-3" id="photo-list"<?= $photos ? '' : ' hidden' ?>>
+                        <?php foreach ($photos as $i => $path) { $tile($path, $i); } ?>
+                    </ol>
+                    <template id="photo-template"><?php $tile('', 99); ?></template>
+
+                    <label class="mt-5 block">
+                        <span class="adm-label">Add photographs</span>
+                        <input type="file" name="photos[]" multiple data-photo-input accept="image/jpeg,image/png,image/webp,image/heic,image/heif"
+                               class="block w-full text-sm text-stone-600 file:mr-3 file:rounded-full file:border-0 file:bg-stone-900 file:px-4 file:py-2 file:text-xs file:font-semibold file:text-white hover:file:bg-stone-800">
+                        <?= $err('photos') ?>
+                        <span class="mt-2 block text-xs font-medium text-stone-700" id="photo-note" role="status"></span>
+                        <span class="mt-2 block text-xs text-stone-500">
+                            Choose as many as you like at once, up to <?= PROPERTY_MAX_PHOTOS ?> for a listing. Landscape works best.
+                            They are resized and converted to WebP, and the location a phone stores in them is removed.
+                        </span>
+                    </label>
+                </section>
+
+                <section class="rounded-2xl bg-white p-6 ring-1 ring-stone-200">
+                    <h2 class="font-display text-lg font-medium text-stone-900">Video</h2>
+                    <p class="mt-1.5 text-sm text-stone-600">
+                        One video of up to two minutes. Visitors download it only if they press play.
+                    </p>
+
+                    <video id="video-show" controls playsinline preload="none"
+                           class="mt-5 max-h-96 w-full max-w-lg rounded-xl bg-stone-900"
+                           <?php if ($form['video'] !== ''): ?>src="<?= e(base_url() . '/' . $form['video']) ?>"<?php endif; ?>
+                           <?php if ($form['video_poster'] !== ''): ?>poster="<?= e(image_url($form['video_poster'], 960, 540)) ?>"<?php endif; ?>
+                           <?= $form['video'] === '' ? 'hidden' : '' ?>></video>
+                    <?php if ($form['video'] !== '' && $newVideo === ''): ?>
+                        <label class="mt-3 flex items-center gap-2 text-sm text-red-700">
+                            <input type="checkbox" name="video_delete" value="1"> Delete the video when I save
+                        </label>
+                    <?php endif; ?>
+                    <input type="hidden" name="video_added" value="<?= e($newVideo) ?>">
+                    <input type="hidden" name="poster_added" value="<?= e($newPoster) ?>">
+
+                    <label class="mt-5 block">
+                        <span class="adm-label"><?= $form['video'] !== '' ? 'Replace the video' : 'Choose a video' ?></span>
+                        <input type="file" id="video-input" accept="video/*"
+                               class="block w-full text-sm text-stone-600 file:mr-3 file:rounded-full file:border-0 file:bg-stone-900 file:px-4 file:py-2 file:text-xs file:font-semibold file:text-white hover:file:bg-stone-800">
+                    </label>
+                    <div class="mt-3 flex items-center gap-4">
+                        <progress id="video-bar" max="1" value="0" class="h-2 w-full max-w-xs" aria-label="Progress of the video" hidden></progress>
+                        <button type="button" id="video-stop" class="text-sm font-semibold text-red-700 hover:underline" hidden>Stop</button>
+                    </div>
+                    <p class="mt-2 text-xs font-medium text-stone-700" id="video-note" role="status"></p>
+                    <p class="mt-2 text-xs text-stone-500">
+                        It is made smaller on this computer before it is sent, which can take as long as the video lasts.
+                        Use an up-to-date Chrome, Edge or Safari.
+                    </p>
+                </section>
+
+                <link rel="stylesheet" href="<?= e(asset('assets/vendor/leaflet.css')) ?>">
+                <script type="application/json" id="property-media"><?= json_encode([
+                    'endpoint'   => url('/admin/media.php'),
+                    'converter'  => asset('assets/vendor/mediabunny.min.js'),
+                    'maxPhotos'  => PROPERTY_MAX_PHOTOS,
+                    'maxSide'    => UPLOAD_MAX_SIDE,
+                    'maxSeconds' => VIDEO_MAX_SECONDS,
+                    'chunk'      => video_chunk_bytes(),
+                    'tiles'      => MAP_TILES,
+                    'credit'     => MAP_CREDIT,
+                    'centres'    => array_map(
+                        static fn (array $geo): array => [$geo['lat'], $geo['lng']],
+                        array_filter(array_combine(array_keys($vocab['districts']), array_map('district_geo', array_keys($vocab['districts']))))
+                    ),
+                ], JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_SLASHES) ?></script>
 
                 <?php render(__DIR__ . '/partials/translations.php', [
                     'entity'  => 'property',
@@ -553,7 +713,7 @@ admin_page(
                     <section class="rounded-2xl bg-white p-6 ring-1 ring-stone-200">
                         <h2 class="font-display text-lg font-medium text-stone-900">Danger zone</h2>
                         <p class="mt-2 text-xs leading-relaxed text-stone-600">
-                            Deleting removes the listing, its translations and its photographs. It cannot be undone.
+                            Deleting removes the listing, its translations, photographs and video. It cannot be undone.
                         </p>
                         <!-- Belongs to the form below the page: nested forms are invalid HTML. -->
                         <button type="submit" form="delete-property"
@@ -573,7 +733,8 @@ admin_page(
                 <input type="hidden" name="id" value="<?= (int) $id ?>">
             </form>
         <?php endif; ?>
-        <?php admin_upload_script(); ?>
+        <script src="<?= e(asset('assets/vendor/leaflet.js')) ?>" defer></script>
+        <script src="<?= e(asset('assets/admin-media.js')) ?>" defer></script>
         <?php
     }
 );

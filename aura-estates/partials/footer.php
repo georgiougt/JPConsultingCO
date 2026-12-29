@@ -40,7 +40,7 @@
                             </a>
                         </li>
                     <?php endforeach; ?>
-                    <li><a href="<?= e(url('/for-sale')) ?>?type=penthouse" class="text-stone-400 transition-colors hover:text-sand-300"><?= e(t('footer.penthouses')) ?></a></li>
+                    <li><a href="<?= e(url('/for-sale')) ?>?type=apartment&amp;subtype=penthouse" class="text-stone-400 transition-colors hover:text-sand-300"><?= e(t('footer.penthouses')) ?></a></li>
                     <li><a href="<?= e(url('/for-rent')) ?>" class="text-stone-400 transition-colors hover:text-sand-300"><?= e(t('footer.long_lets')) ?></a></li>
                 </ul>
             </div>

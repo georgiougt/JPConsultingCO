@@ -74,19 +74,11 @@
         });
     }
 
-    /* 4. Search bar: District -> Area cascade, rent ladder, min/max linking. */
+    /* 4. Search bar: district and area pickers, rent ladder, min/max linking. */
     var form = document.querySelector('form[data-search]');
     if (form) {
         var payload  = JSON.parse(form.querySelector('[data-search-payload]').textContent);
-        var district = form.querySelector('[data-search-district]');
-        var area     = form.querySelector('[data-search-area]');
         var intent   = form.querySelector('[data-search-intent]');
-
-        var everywhere = [];
-        Object.keys(payload.areas).forEach(function (key) {
-            everywhere = everywhere.concat(payload.areas[key]);
-        });
-        everywhere.sort(function (a, b) { return a[1].localeCompare(b[1], document.documentElement.lang); });
 
         var refill = function (select, pairs) {
             var previous = select.value;
@@ -99,9 +91,123 @@
             if (select.selectedIndex === -1) { select.selectedIndex = 0; }
         };
 
-        district.addEventListener('change', function () {
-            refill(area, district.value ? payload.areas[district.value] || [] : everywhere);
+        /* District and area. Both are plain tick boxes in a <details>, so they
+           work without any of this. */
+        var pickers = form.querySelectorAll('[data-picker]');
+        var ticked  = function (picker) { return picker.querySelectorAll('input[type=checkbox]:checked'); };
+        var plain   = function (text) {
+            return text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ς/g, 'σ').replace(/[^\p{L}\p{N}]+/gu, '');
+        };
+        var sumUp = function (picker) {
+            var names = Array.prototype.map.call(ticked(picker), function (box) { return box.nextElementSibling.textContent; });
+
+            picker.querySelector('[data-picker-value]').textContent = !names.length ? payload.any
+                : names.length <= 2 ? names.join(', ')
+                : payload.selected.replace(':count', names.length);
+        };
+
+        var districts = form.querySelector('[data-picker="district"]');
+        var areas     = form.querySelector('[data-picker="area"]');
+        var find      = areas.querySelector('[data-picker-find]');
+
+        /* The areas on show: those of the ticked districts, or all of them, and
+           of those the ones that match what is typed. */
+        var narrow = function () {
+            var wanted = Array.prototype.map.call(ticked(districts), function (box) { return box.value; });
+            var typed  = plain(find.value);
+            var any    = false;
+
+            each(areas.querySelectorAll('[data-district]'), function (group) {
+                var inside = !wanted.length || wanted.indexOf(group.dataset.district) !== -1;
+                var shown  = 0;
+
+                each(group.querySelectorAll('.picker-option'), function (option) {
+                    if (!inside) { option.querySelector('input').checked = false; }
+                    option.hidden = typed !== '' && plain(option.textContent).indexOf(typed) === -1
+                        && plain(option.dataset.en || '').indexOf(typed) === -1;
+                    if (!option.hidden) { shown++; }
+                });
+                group.hidden = !inside || shown === 0;
+                any = any || !group.hidden;
+            });
+            areas.querySelector('[data-picker-none]').hidden = any;
+            sumUp(areas);
+        };
+        find.addEventListener('input', narrow);
+        find.addEventListener('keydown', function (event) {
+            // Enter ticks the only match rather than sending the whole form.
+            if (event.key !== 'Enter') { return; }
+            event.preventDefault();
+            var left = Array.prototype.filter.call(areas.querySelectorAll('.picker-option'), function (option) {
+                return !option.hidden && !option.closest('[data-district]').hidden;
+            });
+            if (find.value && left.length === 1) {
+                left[0].querySelector('input').checked = true;
+                find.value = '';
+                narrow();
+            }
         });
+
+        var shut = function (picker, focus) {
+            if (!picker.open) { return; }
+            picker.open = false;
+            if (focus) { picker.querySelector('summary').focus(); }
+        };
+        each(pickers, function (picker) {
+            picker.addEventListener('change', function () {
+                sumUp(picker);
+                if (picker === districts) { narrow(); }
+            });
+            picker.addEventListener('toggle', function () {
+                if (picker.open) {
+                    picker.querySelector('.picker-panel').scrollIntoView({ block: 'nearest' });
+                    each(pickers, function (other) { if (other !== picker) { shut(other, false); } });
+                } else if (find.value && picker === areas) {
+                    find.value = '';
+                    narrow();
+                }
+            });
+            picker.addEventListener('keydown', function (event) {
+                if (event.key === 'Escape' && picker.open) { event.preventDefault(); shut(picker, true); }
+            });
+            picker.addEventListener('focusout', function (event) {
+                if (event.relatedTarget && !picker.contains(event.relatedTarget)) { shut(picker, false); }
+            });
+            picker.querySelector('[data-picker-done]').addEventListener('click', function () { shut(picker, true); });
+            picker.querySelector('[data-picker-clear]').addEventListener('click', function () {
+                each(ticked(picker), function (box) { box.checked = false; });
+                if (picker === areas) { find.value = ''; }
+                sumUp(picker);
+                narrow();
+            });
+            // The dimmed page behind the sheet on a phone is part of the panel's
+            // shadow, so a click there lands outside and closes it.
+            document.addEventListener('click', function (event) {
+                if (!picker.contains(event.target)) { shut(picker, false); }
+            });
+        });
+        narrow();
+
+        /* Kinds of property and planning zones follow the chosen type, and some
+           conditions belong to one register. What is hidden is not sent. */
+        var type  = form.querySelector('[data-search-type]');
+        var apply = function () {
+            each(form.querySelectorAll('[data-for-type]'), function (group) {
+                var idle = group.dataset.forType !== type.value;
+                group.toggleAttribute('data-idle', idle);
+                group.disabled = idle;
+            });
+            each(form.querySelectorAll('[data-only]'), function (pill) {
+                var idle = pill.dataset.only !== intent.value;
+                pill.toggleAttribute('data-idle', idle);
+                pill.querySelector('input').disabled = idle;
+            });
+        };
+        type.addEventListener('change', apply);
+        intent.addEventListener('change', apply);
+        // The Back button brings ticks back after this has run.
+        window.addEventListener('pageshow', function () { apply(); narrow(); sumUp(districts); });
+        apply();
 
         var links = [];
 
@@ -206,6 +312,74 @@
             holder.replaceChildren(frame);
             frame.focus();
         });
+    });
+
+    /* The map of a listing: the same promise, drawn by Leaflet so that it can
+       show a neighbourhood instead of a point. */
+    each(document.querySelectorAll('[data-street-map]'), function (holder) {
+        var spot = JSON.parse(holder.dataset.streetMap);
+        var link = holder.querySelector('a');
+
+        link.addEventListener('click', function (event) {
+            if (event.metaKey || event.ctrlKey || event.shiftKey) { return; }
+            event.preventDefault();
+            if (holder.dataset.loading) { return; }
+            holder.dataset.loading = '1';
+
+            var style = document.createElement('link');
+            style.rel = 'stylesheet';
+            style.href = spot.style;
+            var script = document.createElement('script');
+            script.src = spot.script;
+            // Could not be loaded: follow the link after all.
+            script.onerror = style.onerror = function () { window.location.href = link.href; };
+            var parts = 2;
+            script.onload = style.onload = function () {
+                if (--parts > 0) { return; }
+                holder.replaceChildren();
+                var L   = window.L;
+                var map = L.map(holder, { scrollWheelZoom: false }).setView([spot.lat, spot.lng], spot.exact ? 16 : 14);
+                L.tileLayer(spot.tiles, { maxZoom: 19, attribution: spot.credit }).addTo(map);
+                if (spot.exact) {
+                    L.marker([spot.lat, spot.lng], {
+                        keyboard: false,
+                        icon: L.divIcon({ className: 'map-pin', iconSize: [28, 40], iconAnchor: [14, 38] })
+                    }).addTo(map);
+                } else {
+                    L.circle([spot.lat, spot.lng], { radius: spot.radius, color: '#7a5313', weight: 2, fillColor: '#c2872a', fillOpacity: 0.22 }).addTo(map);
+                }
+                holder.tabIndex = -1;
+                holder.focus({ preventScroll: true });
+            };
+            document.head.append(style, script);
+        });
+    });
+
+    /* The film of a listing: nothing of it is fetched before this click. */
+    each(document.querySelectorAll('[data-video]'), function (holder) {
+        var link = holder.querySelector('a');
+        var play = function (event) {
+            if (event.metaKey || event.ctrlKey || event.shiftKey) { return; }
+            event.preventDefault();
+            var video = holder.querySelector('video');
+            if (!video) {
+                video = document.createElement('video');
+                video.controls = true;
+                video.playsInline = true;
+                video.poster = link.querySelector('img').src;
+                video.src = link.href;
+                video.className = 'mx-auto block max-h-[80svh] w-full';
+                holder.replaceChildren(video);
+                // An upright film is taller than the picture it replaces.
+                video.addEventListener('loadedmetadata', function () { holder.scrollIntoView({ block: 'center' }); }, { once: true });
+            }
+            holder.scrollIntoView({ block: 'center' });
+            video.focus({ preventScroll: true });
+            // Refused by a phone saving power: the controls are there.
+            Promise.resolve(video.play()).catch(function () {});
+        };
+        link.addEventListener('click', play);
+        each(document.querySelectorAll('[data-video-open]'), function (button) { button.addEventListener('click', play); });
     });
 
     /* 8. Photo viewer. <dialog> brings the focus trap, Escape and the return of

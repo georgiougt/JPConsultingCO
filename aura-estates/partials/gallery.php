@@ -46,6 +46,14 @@ $layout = match (true) {
         <?php endforeach; ?>
     </ul>
 
+    <?php if ($property['video'] !== ''): ?>
+        <a href="#video" data-video-open
+           class="absolute bottom-3 left-3 inline-flex items-center gap-2 rounded-full bg-white px-4 py-2.5 text-xs font-semibold text-stone-900 shadow-lg transition-colors hover:bg-sand-100 sm:bottom-4 sm:left-4">
+            <svg class="h-4 w-4" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.6v14.8a.8.8 0 0 0 1.2.7l12-7.4a.8.8 0 0 0 0-1.4l-12-7.4A.8.8 0 0 0 7 4.6Z" /></svg>
+            <?= e(t('property.video_watch')) ?>
+        </a>
+    <?php endif; ?>
+
     <?php if ($total > 1): ?>
         <button type="button" data-gallery-open
                 class="js-only absolute bottom-3 right-3 inline-flex items-center gap-2 rounded-full bg-white px-4 py-2.5 text-xs font-semibold text-stone-900 shadow-lg transition-colors hover:bg-sand-100 sm:bottom-4 sm:right-4">

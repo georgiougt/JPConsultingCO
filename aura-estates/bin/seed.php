@@ -37,9 +37,10 @@ if ($fresh) {
 $properties = [
     [
         'ref' => 'REM-1042', 'title' => 'Villa Thalassa', 'intent' => 'sale',
-        'district' => 'limassol', 'area' => 'germasogeia', 'type' => 'villa',
+        'district' => 'limassol', 'area' => 'germasogeia', 'type' => 'house', 'subtype' => 'villa',
         'price' => 4850000, 'beds' => 5, 'baths' => 6, 'covered' => 620, 'plot' => 1450,
         'year_built' => 2024, 'condition' => 'new', 'featured' => 1,
+        'video' => 'assets/demo/villa-thalassa.mp4',
         'badges' => ['Sea View', 'New Build'],
         'image' => 'https://images.pexels.com/photos/323780/pexels-photo-323780.jpeg',
         'blurb' => 'Infinity-edge pool and 40m of private shoreline, minutes from Limassol Marina.',
@@ -47,7 +48,7 @@ $properties = [
     ],
     [
         'ref' => 'REM-0987', 'title' => 'Casa Aphrodite', 'intent' => 'sale',
-        'district' => 'paphos', 'area' => 'peyia', 'type' => 'villa',
+        'district' => 'paphos', 'area' => 'peyia', 'type' => 'house', 'subtype' => 'villa',
         'price' => 3290000, 'beds' => 4, 'baths' => 5, 'covered' => 480, 'plot' => 2100,
         'year_built' => 2022, 'condition' => 'resale', 'featured' => 1,
         'badges' => ['Beachfront', 'Exclusive'],
@@ -57,7 +58,7 @@ $properties = [
     ],
     [
         'ref' => 'REM-1121', 'title' => 'The Olive Residence', 'intent' => 'sale',
-        'district' => 'limassol', 'area' => 'pissouri', 'type' => 'estate',
+        'district' => 'limassol', 'area' => 'pissouri', 'type' => 'house', 'subtype' => 'estate',
         'price' => 2740000, 'beds' => 4, 'baths' => 4, 'covered' => 410, 'plot' => 1800,
         'year_built' => 2018, 'condition' => 'renovated', 'featured' => 1,
         'badges' => ['Sea View', 'Turnkey'],
@@ -67,7 +68,7 @@ $properties = [
     ],
     [
         'ref' => 'REM-1160', 'title' => 'Marina Penthouse 21', 'intent' => 'sale',
-        'district' => 'limassol', 'area' => 'marina', 'type' => 'penthouse',
+        'district' => 'limassol', 'area' => 'marina', 'type' => 'apartment', 'subtype' => 'penthouse',
         'price' => 5600000, 'beds' => 3, 'baths' => 4, 'covered' => 355, 'plot' => 0,
         'year_built' => 2026, 'condition' => 'new', 'featured' => 1,
         'badges' => ['New Build', 'Berth Included'],
@@ -77,7 +78,7 @@ $properties = [
     ],
     [
         'ref' => 'REM-1014', 'title' => 'Villa Kyrenia Sands', 'intent' => 'sale',
-        'district' => 'paphos', 'area' => 'coral-bay', 'type' => 'villa',
+        'district' => 'paphos', 'area' => 'coral-bay', 'type' => 'house', 'subtype' => 'villa',
         'price' => 1980000, 'beds' => 4, 'baths' => 3, 'covered' => 320, 'plot' => 960,
         'year_built' => 2020, 'condition' => 'resale', 'featured' => 0,
         'badges' => ['Sea View', 'Courtyard'],
@@ -87,7 +88,7 @@ $properties = [
     ],
     [
         'ref' => 'REM-1188', 'title' => 'Cape Greco House', 'intent' => 'sale',
-        'district' => 'famagusta', 'area' => 'protaras', 'type' => 'villa',
+        'district' => 'famagusta', 'area' => 'protaras', 'type' => 'house', 'subtype' => 'villa',
         'price' => 2150000, 'beds' => 5, 'baths' => 4, 'covered' => 445, 'plot' => 1250,
         'year_built' => 2025, 'condition' => 'new', 'featured' => 0,
         'badges' => ['New Build', 'Smart Home'],
@@ -97,7 +98,7 @@ $properties = [
     ],
     [
         'ref' => 'REM-1203', 'title' => 'Aphrodite Hills Fairway Villa', 'intent' => 'sale',
-        'district' => 'paphos', 'area' => 'aphrodite', 'type' => 'villa',
+        'district' => 'paphos', 'area' => 'aphrodite', 'type' => 'house', 'subtype' => 'villa',
         'price' => 1650000, 'beds' => 4, 'baths' => 4, 'covered' => 295, 'plot' => 880,
         'year_built' => 2015, 'condition' => 'resale', 'featured' => 0,
         'badges' => ['Golf', 'Resort Services'],
@@ -137,7 +138,7 @@ $properties = [
     ],
     [
         'ref' => 'REM-2008', 'title' => 'Germasogeia Family Villa', 'intent' => 'rent',
-        'district' => 'limassol', 'area' => 'potamos', 'type' => 'villa',
+        'district' => 'limassol', 'area' => 'potamos', 'type' => 'house', 'subtype' => 'villa',
         'price' => 4200, 'beds' => 4, 'baths' => 3, 'covered' => 260, 'plot' => 600,
         'year_built' => 2017, 'condition' => 'resale', 'featured' => 1,
         'badges' => ['Private Pool', 'Unfurnished'],
@@ -167,6 +168,14 @@ $properties = [
     ],
 ];
 
+// Somewhere in the middle of each area, so that the samples have a map.
+$places = [
+    'germasogeia' => [34.7180, 33.0890], 'peyia'     => [34.8840, 32.3830], 'pissouri'    => [34.6690, 32.7010],
+    'marina'      => [34.6690, 33.0400], 'coral-bay' => [34.8560, 32.3660], 'protaras'    => [35.0125, 34.0580],
+    'aphrodite'   => [34.6790, 32.6320], 'old-town'  => [35.1725, 33.3640], 'mackenzie'   => [34.8930, 33.6380],
+    'potamos'     => [34.7010, 33.0870], 'pernera'   => [35.0290, 34.0410], 'kato-paphos' => [34.7560, 32.4130],
+];
+
 $inserted = 0;
 foreach ($properties as $property) {
     $exists = db()->prepare('SELECT id FROM properties WHERE ref = ?');
@@ -177,6 +186,8 @@ foreach ($properties as $property) {
 
     $property['slug']   = property_unique_slug($property['title']);
     $property['status'] = 'published';
+    [$property['lat'], $property['lng']] = $places[$property['area']];
+    $property['map_mode'] = 'area';
     property_save($property);
     $inserted++;
 }

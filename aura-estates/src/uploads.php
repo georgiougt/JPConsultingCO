@@ -1,12 +1,19 @@
 <?php
 /**
- * Image uploads for the admin panel.
+ * Photograph and video uploads for the admin panel.
  *
  * Files are accepted on their real MIME type (not the filename or the
- * browser-supplied type), then drawn afresh and saved under a random name in
- * uploads/. The original is never kept: a phone writes the place a picture was
+ * browser-supplied type), then drawn afresh and saved as WebP under a random
+ * name in uploads/. The original is never kept: a phone writes the place a picture was
  * taken into the file, and the listing pages deliberately do not give exact
  * locations away.
+ *
+ * The property form sends its photographs and video ahead, one request each,
+ * through admin/media.php. They wait in the pending_uploads table until the
+ * form is saved; what is never claimed is cleared away after two days.
+ *
+ * Videos are made small in the browser that sends them (assets/admin-media.js),
+ * because ordinary web hosting has no video converter.
  */
 
 declare(strict_types=1);
@@ -18,6 +25,10 @@ const UPLOAD_MAX_PIXELS = 25_000_000;
 // Longest side of the picture that is kept, and of the copy made for cards.
 const UPLOAD_MAX_SIDE  = 2400;
 const UPLOAD_CARD_SIDE = 960;
+
+const PROPERTY_MAX_PHOTOS = 30;
+const VIDEO_MAX_SECONDS   = 120;
+const VIDEO_MAX_BYTES     = 80 * 1024 * 1024;
 
 if (!function_exists('upload_allowed_types')) {
     /** MIME type => what decodes it. */
@@ -228,11 +239,8 @@ if (!function_exists('upload_process')) {
         $image = image_shrink($image, UPLOAD_MAX_SIDE);
         $image = image_upright($image, $turn);
 
-        // PNG and WebP are kept only where something shows through; as JPEG a
-        // photograph is a fraction of the size.
-        $extension = $mime !== 'image/jpeg' && image_has_transparency($image)
-            ? ($mime === 'image/png' ? 'png' : 'webp')
-            : 'jpg';
+        // WebP is smaller than JPEG at the same quality and keeps transparency.
+        $extension = function_exists('imagewebp') ? 'webp' : 'jpg';
 
         $dir = rtrim((string) site('uploads'), '/');
         if (!is_dir($dir) && !@mkdir($dir, 0775, true) && !is_dir($dir)) {
@@ -345,23 +353,6 @@ if (!function_exists('image_upright')) {
     }
 }
 
-if (!function_exists('image_has_transparency')) {
-    function image_has_transparency(GdImage $image): bool
-    {
-        $width  = imagesx($image);
-        $height = imagesy($image);
-        for ($y = 0; $y < $height; $y++) {
-            for ($x = 0; $x < $width; $x++) {
-                if (imagecolorat($image, $x, $y) >> 24) {
-                    return true;
-                }
-            }
-        }
-
-        return false;
-    }
-}
-
 if (!function_exists('image_write')) {
     function image_write(GdImage $image, string $target, string $extension): bool
     {
@@ -373,7 +364,7 @@ if (!function_exists('image_write')) {
 
         imagesavealpha($image, true);
 
-        return $extension === 'png' ? @imagepng($image, $target, 9) : @imagewebp($image, $target, 82);
+        return @imagewebp($image, $target, 80);
     }
 }
 
@@ -412,5 +403,195 @@ if (!function_exists('upload_discard')) {
     function upload_discard(array $paths): void
     {
         array_map('upload_delete', $paths);
+    }
+}
+
+if (!function_exists('pending_add')) {
+    /** Note a file that is on disk but belongs to no record yet. */
+    function pending_add(string $path): void
+    {
+        db()->prepare('INSERT INTO pending_uploads (path, created_at) VALUES (?, ?)')->execute([$path, time()]);
+    }
+}
+
+if (!function_exists('pending_known')) {
+    /**
+     * Those of $paths that really are waiting. What a form sends is only a
+     * claim: anything else it names is left out.
+     *
+     * @return array<int, string>
+     */
+    function pending_known(array $paths): array
+    {
+        $known = db()->prepare('SELECT 1 FROM pending_uploads WHERE path = ?');
+
+        return array_values(array_filter(
+            array_unique(array_filter($paths, 'is_string')),
+            static function (string $path) use ($known): bool {
+                $known->execute([$path]);
+
+                return (bool) $known->fetchColumn();
+            }
+        ));
+    }
+}
+
+if (!function_exists('pending_claim')) {
+    /** Take files off the waiting list. False if one was not on it (any more). */
+    function pending_claim(array $paths): bool
+    {
+        $claim = db()->prepare('DELETE FROM pending_uploads WHERE path = ?');
+        foreach ($paths as $path) {
+            $claim->execute([$path]);
+            if ($claim->rowCount() !== 1) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+}
+
+if (!function_exists('pending_clear')) {
+    /** Delete what was sent for a form that was never saved. */
+    function pending_clear(int $olderThan = 172800): void
+    {
+        $limit = time() - $olderThan;
+        $stale = db()->prepare('SELECT path FROM pending_uploads WHERE created_at < ?');
+        $stale->execute([$limit]);
+        foreach ($stale->fetchAll(PDO::FETCH_COLUMN) as $path) {
+            // Only whoever takes it off the list may delete the file.
+            if (pending_claim([$path])) {
+                upload_delete($path);
+            }
+        }
+        foreach (glob(video_incoming_folder() . '/*.part') ?: [] as $part) {
+            if (filemtime($part) < $limit) {
+                @unlink($part);
+            }
+        }
+    }
+}
+
+if (!function_exists('video_incoming_folder')) {
+    /** Where the pieces of a video are put together; not reachable from the web. */
+    function video_incoming_folder(): string
+    {
+        return dirname((string) site('db')) . '/incoming';
+    }
+}
+
+if (!function_exists('video_chunk_bytes')) {
+    /** How large a piece of a video may be to get through on this server. */
+    function video_chunk_bytes(): int
+    {
+        $post = ini_bytes('post_max_size') ?: PHP_INT_MAX;
+
+        return (int) max(256 * 1024, min(4 * 1024 * 1024, upload_limit() * 0.95, $post - 256 * 1024));
+    }
+}
+
+if (!function_exists('video_receive')) {
+    /**
+     * Add one piece to a video. Returns the stored path once the last piece is
+     * in, '' before that.
+     *
+     * @throws DomainException with words for the person sending it
+     */
+    function video_receive(string $id, int $offset, int $total, array $file, string $prefix): string
+    {
+        if (!preg_match('/^[a-f0-9]{32}$/', $id) || $total < 1 || $offset < 0) {
+            throw new DomainException('The upload was garbled. Please choose the video again.');
+        }
+        if ($total > VIDEO_MAX_BYTES) {
+            throw new DomainException('The video is still larger than ' . upload_size_label(VIDEO_MAX_BYTES) . '.');
+        }
+        if ($file['error'] !== UPLOAD_ERR_OK || !is_uploaded_file((string) $file['tmp_name'])) {
+            throw new DomainException('Part of the video did not arrive. Please try again.');
+        }
+
+        $folder = video_incoming_folder();
+        if (!is_dir($folder) && !@mkdir($folder, 0700, true) && !is_dir($folder)) {
+            throw new RuntimeException('Cannot create ' . $folder);
+        }
+        $part = $folder . '/' . $id . '.part';
+
+        // A piece sent twice, because its answer got lost, simply lands on itself.
+        clearstatcache();
+        if ($offset > (is_file($part) ? filesize($part) : 0)) {
+            throw new DomainException('Part of the video is missing. Please choose it again.');
+        }
+        $out = fopen($part, 'c+b');
+        $in  = fopen($file['tmp_name'], 'rb');
+        if (!$out || !$in || fseek($out, $offset) !== 0 || stream_copy_to_stream($in, $out) !== (int) $file['size']) {
+            throw new RuntimeException('Cannot write ' . $part);
+        }
+        fclose($in);
+        fclose($out);
+        clearstatcache();
+        if (filesize($part) < $total) {
+            return '';
+        }
+
+        $why = filesize($part) === $total ? video_check($part) : 'did not arrive complete. Please try again.';
+        if ($why !== '') {
+            @unlink($part);
+            throw new DomainException('The video ' . $why);
+        }
+
+        $stored = 'uploads/' . slugify($prefix, 'video') . '-' . bin2hex(random_bytes(6)) . '.mp4';
+        $target = rtrim((string) site('uploads'), '/') . '/' . basename($stored);
+        if (!rename($part, $target)) {
+            throw new RuntimeException('Cannot move a video to ' . $target);
+        }
+        @chmod($target, 0644);
+
+        return $stored;
+    }
+}
+
+if (!function_exists('video_check')) {
+    /** Why a file is not a video every browser plays, short enough; '' if it is. */
+    function video_check(string $file): string
+    {
+        $moov   = '';
+        $handle = fopen($file, 'rb');
+        $size   = (int) filesize($file);
+        for ($at = 0; $at + 8 <= $size && fseek($handle, $at) === 0;) {
+            $head   = (string) fread($handle, 16);
+            $length = unpack('N', $head)[1];
+            $name   = substr($head, 4, 4);
+            if ($at === 0 && $name !== 'ftyp') {
+                break;
+            }
+            if ($length === 1 && strlen($head) === 16) {
+                $length = unpack('J', $head, 8)[1];
+            } elseif ($length === 0) {
+                $length = $size - $at;
+            }
+            if ($length < 8 || $at + $length > $size) {
+                break;
+            }
+            if ($name === 'moov' && $length < 16 * 1024 * 1024) {
+                fseek($handle, $at);
+                $moov = (string) fread($handle, $length);
+            }
+            $at += $length;
+        }
+        fclose($handle);
+
+        $header = strpos($moov, 'mvhd');
+        if ($header === false || !str_contains($moov, 'avc1')) {
+            return 'is not an MP4 that every browser can play.';
+        }
+        // Version 0 has 32-bit times, version 1 has 64-bit ones.
+        $long  = $moov[$header + 4] === "\x01";
+        $scale = unpack('N', $moov, $header + ($long ? 24 : 16))[1];
+        $units = unpack($long ? 'J' : 'N', $moov, $header + ($long ? 28 : 20))[1];
+        if ($scale < 1 || $units / $scale > VIDEO_MAX_SECONDS + 2) {
+            return 'is longer than ' . (VIDEO_MAX_SECONDS / 60) . ' minutes.';
+        }
+
+        return '';
     }
 }

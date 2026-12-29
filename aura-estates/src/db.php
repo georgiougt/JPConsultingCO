@@ -10,7 +10,7 @@
 declare(strict_types=1);
 
 // Raise this whenever db_migrate() changes.
-const DB_SCHEMA_VERSION = 2;
+const DB_SCHEMA_VERSION = 3;
 
 if (!function_exists('db')) {
     function db(): PDO
@@ -195,6 +195,28 @@ if (!function_exists('db_migrate')) {
         db_add_column($pdo, 'enquiries', 'flag', "TEXT NOT NULL DEFAULT ''");
         // 0 when the office could not be emailed about it.
         db_add_column($pdo, 'enquiries', 'notified', 'INTEGER NOT NULL DEFAULT 1');
+
+        // What kind of house, flat or land it is, and the planning zone of land.
+        db_add_column($pdo, 'properties', 'subtype', "TEXT NOT NULL DEFAULT ''");
+        db_add_column($pdo, 'properties', 'zoning', "TEXT NOT NULL DEFAULT ''");
+        // These four used to be types of their own.
+        $pdo->exec("UPDATE properties SET subtype = type, type = 'house' WHERE type IN ('villa', 'estate')");
+        $pdo->exec("UPDATE properties SET subtype = type, type = 'apartment' WHERE type IN ('penthouse', 'marina')");
+
+        // Where it is; map_mode is 'off', 'area' (roughly) or 'exact'.
+        db_add_column($pdo, 'properties', 'lat', 'REAL');
+        db_add_column($pdo, 'properties', 'lng', 'REAL');
+        db_add_column($pdo, 'properties', 'map_mode', "TEXT NOT NULL DEFAULT 'off'");
+        db_add_column($pdo, 'properties', 'video', "TEXT NOT NULL DEFAULT ''");
+        db_add_column($pdo, 'properties', 'video_poster', "TEXT NOT NULL DEFAULT ''");
+
+        // Photographs and videos sent ahead of the form that will use them.
+        $pdo->exec(<<<SQL
+            CREATE TABLE IF NOT EXISTS pending_uploads (
+                path       TEXT    PRIMARY KEY,
+                created_at INTEGER NOT NULL
+            );
+            SQL);
 
         // Addresses a record used to have, so a renamed listing or article
         // redirects instead of going 404.

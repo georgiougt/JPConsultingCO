@@ -55,18 +55,22 @@ $years = array_combine(
     array_map('strval', $search['years'])
 );
 
-$allAreas = [];
-foreach ($search['districts'] as $district) {
-    $allAreas += $district['areas'];
-}
-asort($allAreas);
+$chosenDistricts = (array) ($values['district'] ?? []);
+$chosenAreas     = (array) ($values['area'] ?? []);
 
-// With a district chosen the Area control is already narrowed server-side, so
-// the page renders correct even before app.js runs.
-$districtKey   = (string) ($values['district'] ?? '');
-$areaChoices   = $districtKey !== '' && isset($search['districts'][$districtKey])
-    ? $search['districts'][$districtKey]['areas']
-    : $allAreas;
+/** What a closed picker says: "Any", the names, or how many. */
+$summary = static function (array $labels): string {
+    return match (true) {
+        !$labels            => t('search.any'),
+        count($labels) <= 2 => implode(', ', $labels),
+        default             => t('search.selected', ['count' => count($labels)]),
+    };
+};
+$districtNames = array_map(static fn (string $key): string => $search['districts'][$key]['label'], $chosenDistricts);
+$areaNames     = array_map(static fn (string $key): string => property_area_label('', $key), $chosenAreas);
+// Lets a visitor reading Greek or Russian type an area in English letters.
+$english = current_locale() === default_locale() ? [] : array_merge(...array_values(require __DIR__ . '/../data/areas.php'));
+
 // Renting is priced monthly; the ladder swaps with the intent.
 $isRent      = ($values['intent'] ?? 'sale') === 'rent';
 $priceLadder = $isRent
@@ -78,15 +82,15 @@ $advancedOpen = (bool) array_filter([
     $values['year_min'] ?? null, $values['year_max'] ?? null,
     $values['covered_min'] ?? null, $values['covered_max'] ?? null,
     $values['plot_min'] ?? null, $values['plot_max'] ?? null,
-    $values['reference'] ?? null,
-    ($values['condition'] ?? 'any') !== 'any' ? ($values['condition'] ?? null) : null,
+    $values['reference'] ?? null, $values['condition'] ?? null,
+    $values['subtype'] ?? null, $values['zoning'] ?? null,
 ]);
 
 // How many filters are narrowing the page now, for the button on a phone.
 $activeCount = count(array_filter(
     $values,
     static fn ($value, string $key): bool => !in_array($key, ['intent', 'sort', 'page'], true)
-        && $value !== null && $value !== '' && $value !== 'any',
+        && $value !== null && $value !== '' && $value !== [],
     ARRAY_FILTER_USE_BOTH
 ));
 
@@ -98,21 +102,43 @@ $pairs = static fn (array $items): array => array_map(
 );
 
 $payload = [
-    'areas'  => array_map(
-        static fn (array $district): array => $pairs($district['areas']),
-        $search['districts']
-    ),
     'prices' => [
         'sale' => $pairs($price_items($search['prices'])),
         'rent' => $pairs($price_items($search['prices_rent'], true)),
     ],
-    'any'    => t('search.any'),
+    'any'      => t('search.any'),
+    'selected' => t('search.selected'),
 ];
 
 $field   = 'flex min-w-0 flex-col rounded-xl px-4 py-2.5 transition-shadow focus-within:ring-2 focus-within:ring-brand-600 xl:rounded-full xl:px-5';
 $divider = ' xl:before:absolute xl:before:inset-y-2 xl:before:left-0 xl:before:w-px xl:before:bg-stone-200 relative';
 $label   = 'truncate text-[0.65rem] font-semibold uppercase tracking-wider text-stone-600';
 $control = 'field field-bare mt-0.5 w-full cursor-pointer truncate bg-transparent text-base font-medium text-stone-900 outline-none sm:text-sm';
+$group   = 'mb-2 block text-xs font-semibold text-stone-800';
+
+/** Tick boxes drawn as pills, for the filters that take several answers. */
+$pills = static function (string $name, array $items, array $chosen, array $only = []): void {
+    ?>
+    <div class="flex flex-wrap gap-2">
+        <?php foreach ($items as $value => $text): ?>
+            <label class="pill"<?= isset($only[$value]) ? ' data-only="' . e($only[$value]) . '"' : '' ?>>
+                <input type="checkbox" name="<?= e($name) ?>[]" value="<?= e((string) $value) ?>" <?= in_array((string) $value, $chosen, true) ? 'checked' : '' ?>>
+                <span><?= e($text) ?></span>
+            </label>
+        <?php endforeach; ?>
+    </div>
+    <?php
+};
+
+/** The foot of a picker. */
+$pickerFoot = static function (): void {
+    ?>
+    <div class="js-only flex items-center justify-between gap-3 border-t border-stone-200 px-4 py-3">
+        <button type="button" data-picker-clear class="py-1.5 text-sm font-medium text-stone-600 underline-offset-4 hover:text-brand-700 hover:underline"><?= e(t('search.clear')) ?></button>
+        <button type="button" data-picker-done class="rounded-full bg-stone-900 px-5 py-2 text-sm font-semibold text-white transition-colors hover:bg-brand-700"><?= e(t('search.done')) ?></button>
+    </div>
+    <?php
+};
 $sub     = 'w-full min-w-0 rounded-lg border border-stone-400 bg-white px-3 py-2.5 text-base text-stone-900 outline-none focus:border-brand-600 focus:ring-1 focus:ring-brand-600 sm:text-sm';
 ?>
 <form action="<?= e(url('/search')) ?>" method="get" id="hero-search" data-search role="search" class="<?= $onLight ? '' : 'mt-10 sm:mt-12' ?>">
@@ -147,26 +173,51 @@ $sub     = 'w-full min-w-0 rounded-lg border border-stone-400 bg-white px-3 py-2
                 </select>
             </label>
 
-            <label class="<?= $field . $divider ?>">
-                <span class="<?= $label ?>"><?= e(t('search.district')) ?></span>
-                <select name="district" data-search-district class="<?= $control ?>">
-                    <option value=""><?= e(t('search.any')) ?></option>
-                    <?php foreach ($search['districts'] as $value => $district): ?>
-                        <option value="<?= e($value) ?>" <?= $districtKey === $value ? 'selected' : '' ?>><?= e($district['label']) ?></option>
-                    <?php endforeach; ?>
-                </select>
-            </label>
+            <!-- District and area: tick as many as you like. Choosing districts
+                 shortens the list of areas to theirs. -->
+            <details class="picker <?= $field . $divider ?>" data-picker="district">
+                <summary>
+                    <span class="block <?= $label ?>"><?= e(t('search.district')) ?></span>
+                    <span class="block <?= $control ?>" data-picker-value><?= e($summary($districtNames)) ?></span>
+                </summary>
+                <div class="picker-panel">
+                    <div class="picker-options">
+                        <?php foreach ($search['districts'] as $value => $district): ?>
+                            <label class="picker-option"><input type="checkbox" name="district[]" value="<?= e($value) ?>" <?= in_array($value, $chosenDistricts, true) ? 'checked' : '' ?>><span><?= e($district['label']) ?></span></label>
+                        <?php endforeach; ?>
+                    </div>
+                    <?php $pickerFoot(); ?>
+                </div>
+            </details>
 
-            <label class="<?= $field . $divider ?>">
-                <span class="<?= $label ?>"><?= e(t('search.area')) ?></span>
-                <select name="area" data-search-area class="<?= $control ?>">
-                    <?= $option_tags($areaChoices, t('search.any'), $values['area'] ?? null) ?>
-                </select>
-            </label>
+            <details class="picker <?= $field . $divider ?>" data-picker="area">
+                <summary>
+                    <span class="block <?= $label ?>"><?= e(t('search.area')) ?></span>
+                    <span class="block <?= $control ?>" data-picker-value><?= e($summary($areaNames)) ?></span>
+                </summary>
+                <div class="picker-panel">
+                    <div class="js-only border-b border-stone-200 p-3">
+                        <input type="search" data-picker-find autocomplete="off" placeholder="<?= e(t('search.find_area')) ?>" aria-label="<?= e(t('search.find_area')) ?>"
+                               class="w-full rounded-lg border border-stone-400 bg-white px-3 py-2.5 text-base text-stone-900 outline-none placeholder:text-stone-500 focus:border-brand-600 focus:ring-1 focus:ring-brand-600 sm:text-sm">
+                    </div>
+                    <div class="picker-options">
+                        <?php foreach ($search['districts'] as $key => $district): ?>
+                            <fieldset data-district="<?= e($key) ?>"<?= $chosenDistricts && !in_array($key, $chosenDistricts, true) ? ' hidden' : '' ?>>
+                                <legend><?= e($district['label']) ?></legend>
+                                <?php foreach ($district['areas'] as $value => $text): ?>
+                                    <label class="picker-option"<?= isset($english[$value]) ? ' data-en="' . e($english[$value][0]) . '"' : '' ?>><input type="checkbox" name="area[]" value="<?= e((string) $value) ?>" <?= in_array($value, $chosenAreas, true) ? 'checked' : '' ?>><span><?= e($text) ?></span></label>
+                                <?php endforeach; ?>
+                            </fieldset>
+                        <?php endforeach; ?>
+                        <p class="px-4 py-6 text-center text-sm text-stone-600" data-picker-none role="status" hidden><?= e(t('search.no_area')) ?></p>
+                    </div>
+                    <?php $pickerFoot(); ?>
+                </div>
+            </details>
 
             <label class="<?= $field . $divider ?>">
                 <span class="<?= $label ?>"><?= e(t('search.type')) ?></span>
-                <select name="type" class="<?= $control ?>">
+                <select name="type" data-search-type class="<?= $control ?>">
                     <?= $option_tags($search['types'], t('search.any'), $values['type'] ?? null) ?>
                 </select>
             </label>
@@ -218,7 +269,7 @@ $sub     = 'w-full min-w-0 rounded-lg border border-stone-400 bg-white px-3 py-2
 
     <div id="hero-search-advanced" data-open="<?= $advancedOpen ? 'true' : 'false' ?>"
          class="mt-2 rounded-2xl border <?= $onLight ? 'border-stone-200' : 'border-white/30 shadow-xl' ?> bg-white p-5">
-        <div class="grid gap-5 sm:grid-cols-2 lg:grid-cols-[1fr_1.15fr_1.15fr_1fr_.8fr]">
+        <div class="grid gap-5 sm:grid-cols-2 lg:grid-cols-[1fr_1.15fr_1.15fr_.8fr]">
 
             <fieldset class="min-w-0">
                 <legend class="mb-2 block text-xs font-semibold text-stone-800"><?= e(t('search.year')) ?></legend>
@@ -256,21 +307,31 @@ $sub     = 'w-full min-w-0 rounded-lg border border-stone-400 bg-white px-3 py-2
                 </div>
             </fieldset>
 
-            <fieldset class="min-w-0">
-                <legend class="mb-2 block text-xs font-semibold text-stone-800"><?= e(t('search.condition')) ?></legend>
-                <select name="condition" aria-label="<?= e(t('search.condition')) ?>" class="field cursor-pointer <?= $sub ?>">
-                    <?php foreach ($search['conditions'] as $value => $text): ?>
-                        <option value="<?= e($value) ?>" <?= ($values['condition'] ?? 'any') === $value ? 'selected' : '' ?>><?= e($text) ?></option>
-                    <?php endforeach; ?>
-                </select>
-            </fieldset>
-
             <label class="min-w-0">
                 <span class="mb-2 block text-xs font-semibold text-stone-800"><?= e(t('search.reference')) ?></span>
                 <input type="search" name="reference" placeholder="REM-1042" autocomplete="off"
                        value="<?= e((string) ($values['reference'] ?? '')) ?>"
                        class="<?= $sub ?> placeholder:text-stone-500">
             </label>
+        </div>
+
+        <div class="mt-5 flex flex-col gap-5">
+            <?php foreach ($search['subtypes'] as $type => $kinds): ?>
+                <fieldset class="min-w-0" data-for-type="<?= e($type) ?>"<?= ($values['type'] ?? null) === $type ? '' : ' data-idle' ?>>
+                    <legend class="<?= $group ?>"><?= e(t('search.kind')) ?>: <?= e(mb_strtolower($search['types'][$type])) ?></legend>
+                    <?php $pills('subtype', $kinds, (array) ($values['subtype'] ?? [])); ?>
+                </fieldset>
+            <?php endforeach; ?>
+
+            <fieldset class="min-w-0" data-for-type="plot"<?= ($values['type'] ?? null) === 'plot' ? '' : ' data-idle' ?>>
+                <legend class="<?= $group ?>"><?= e(t('search.zoning')) ?></legend>
+                <?php $pills('zoning', $search['zonings'], (array) ($values['zoning'] ?? [])); ?>
+            </fieldset>
+
+            <fieldset class="min-w-0">
+                <legend class="<?= $group ?>"><?= e(t('search.condition')) ?></legend>
+                <?php $pills('condition', array_diff_key($search['conditions'], ['any' => 1]), (array) ($values['condition'] ?? []), $search['conditions_only']); ?>
+            </fieldset>
         </div>
     </div>
     </div>

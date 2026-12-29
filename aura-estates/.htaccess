@@ -77,7 +77,7 @@ AcceptPathInfo Off
 
     # Asset URLs carry ?v=<mtime> and uploads have random names, so both can be
     # cached for good.
-    <FilesMatch "(?i)\.(css|js|woff2|jpe?g|png|webp|svg|ico)$">
+    <FilesMatch "(?i)\.(css|js|woff2|jpe?g|png|webp|svg|ico|mp4)$">
         Header set Cache-Control "public, max-age=31536000"
     </FilesMatch>
 </IfModule>
@@ -90,6 +90,6 @@ AcceptPathInfo Off
 <IfModule mod_php.c>
     php_value upload_max_filesize 20M
     php_value post_max_size 100M
-    php_value max_file_uploads 20
+    php_value max_file_uploads 40
     php_value memory_limit 256M
 </IfModule>

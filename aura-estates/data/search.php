@@ -2,10 +2,12 @@
 /**
  * Direction 1 — search vocabulary.
  *
- * Self-contained: this direction owns its districts, types and price ladder, so
- * the folder can be lifted out and run on its own. The ladder starts at €500K
- * because this is the prime-property direction; nothing below that is listed here.
+ * The STRUCTURE of the search: which districts, types and statuses there are,
+ * and the steps of each ladder. Labels are here in English only as a reminder;
+ * what visitors read comes from lang/ and, for the areas, data/areas.php.
  */
+
+$areas = require __DIR__ . '/areas.php';
 
 return [
     'intents' => [
@@ -14,93 +16,100 @@ return [
     ],
 
     'districts' => [
-        'limassol' => [
-            'label' => 'Limassol',
-            'areas' => [
-                'marina'      => 'Limassol Marina',
-                'neapolis'    => 'Neapolis',
-                'germasogeia' => 'Germasogeia',
-                'potamos'     => 'Potamos Germasogeias',
-                'mouttagiaka' => 'Mouttagiaka',
-                'agios-athan' => 'Agios Athanasios',
-                'parekklisia' => 'Parekklisia',
-                'pissouri'    => 'Pissouri',
-                'episkopi'    => 'Episkopi',
-            ],
-        ],
-        'paphos' => [
-            'label' => 'Paphos',
-            'areas' => [
-                'kato-paphos' => 'Kato Paphos',
-                'chloraka'    => 'Chloraka',
-                'peyia'       => 'Peyia',
-                'coral-bay'   => 'Coral Bay',
-                'tala'        => 'Tala',
-                'tsada'       => 'Tsada',
-                'konia'       => 'Konia',
-                'geroskipou'  => 'Geroskipou',
-                'aphrodite'   => 'Aphrodite Hills',
-                'polis'       => 'Polis Chrysochous',
-            ],
-        ],
-        'larnaca' => [
-            'label' => 'Larnaca',
-            'areas' => [
-                'mackenzie' => 'Mackenzie',
-                'oroklini'  => 'Oroklini',
-                'pyla'      => 'Pyla',
-                'dhekelia'  => 'Dhekelia Road',
-                'pervolia'  => 'Pervolia',
-                'kiti'      => 'Kiti',
-                'lefkara'   => 'Pano Lefkara',
-            ],
-        ],
-        'famagusta' => [
-            'label' => 'Famagusta',
-            'areas' => [
-                'protaras'  => 'Protaras',
-                'ayia-napa' => 'Ayia Napa',
-                'pernera'   => 'Pernera',
-                'kapparis'  => 'Kapparis',
-                'paralimni' => 'Paralimni',
-            ],
-        ],
-        'nicosia' => [
-            'label' => 'Nicosia',
-            'areas' => [
-                'engomi'    => 'Engomi',
-                'aglantzia' => 'Aglantzia',
-                'strovolos' => 'Strovolos',
-                'old-town'  => 'Old Town',
-            ],
-        ],
+        'limassol'  => ['label' => 'Limassol',  'areas' => $areas['limassol']],
+        'paphos'    => ['label' => 'Paphos',    'areas' => $areas['paphos']],
+        'larnaca'   => ['label' => 'Larnaca',   'areas' => $areas['larnaca']],
+        'famagusta' => ['label' => 'Famagusta', 'areas' => $areas['famagusta']],
+        'nicosia'   => ['label' => 'Nicosia',   'areas' => $areas['nicosia']],
     ],
 
     'types' => [
-        'villa'      => 'Villa',
-        'penthouse'  => 'Penthouse',
-        'marina'     => 'Marina residence',
-        'estate'     => 'Country estate',
         'house'      => 'House',
         'apartment'  => 'Apartment',
-        'plot'       => 'Land / Plot',
+        'plot'       => 'Land',
+        'office'     => 'Office',
+        'shop'       => 'Shop / Showroom',
+        'building'   => 'Building',
+        'mixed'      => 'Mixed-use building',
+        'warehouse'  => 'Warehouse / Factory',
+        'project'    => 'Project',
+        'restaurant' => 'Restaurant',
     ],
 
-    'bedrooms' => ['2' => '2+', '3' => '3+', '4' => '4+', '5' => '5+', '6' => '6+'],
+    // Kinds of a type. A key is used once in the whole list.
+    'subtypes' => [
+        'house' => [
+            'villa'         => 'Villa',
+            'detached'      => 'Detached house',
+            'semi-detached' => 'Semi-detached house',
+            'maisonette'    => 'Maisonette',
+            'bungalow'      => 'Bungalow',
+            'estate'        => 'Country estate',
+        ],
+        'apartment' => [
+            'penthouse'    => 'Penthouse',
+            'whole-floor'  => 'Whole-floor apartment',
+            'ground-floor' => 'Ground-floor apartment',
+            'duplex'       => 'Duplex apartment',
+            'marina'       => 'Marina residence',
+        ],
+        'plot' => [
+            'building-plot' => 'Building plot',
+            'field'         => 'Field',
+            'development'   => 'Development land',
+        ],
+        'office' => [
+            'office-floor' => 'Whole-floor office',
+        ],
+        'building' => [
+            'residential-building' => 'Residential building',
+            'commercial-building'  => 'Commercial building',
+        ],
+    ],
 
-    'prices'      => [500000, 750000, 1000000, 1500000, 2000000, 3000000, 5000000, 7500000, 10000000],
-    'prices_rent' => [2000, 3000, 5000, 8000, 12000, 20000],
+    // Planning zones, for land.
+    'zonings' => [
+        'residential'  => 'Residential',
+        'commercial'   => 'Commercial',
+        'touristic'    => 'Tourist',
+        'agricultural' => 'Agricultural',
+        'industrial'   => 'Industrial',
+    ],
 
-    'years'   => [1990, 2000, 2010, 2015, 2018, 2020, 2022, 2024, 2026, 2027],
-    'covered' => [150, 200, 250, 300, 400, 500, 750, 1000],
-    'plot'    => [500, 750, 1000, 1500, 2000, 4000],
+    // 'studio' is a flat with no separate bedroom; a number is "at least".
+    'bedrooms' => ['studio' => 'Studio', '1' => '1+', '2' => '2+', '3' => '3+', '4' => '4+', '5' => '5+',
+        '6' => '6+', '7' => '7+', '8' => '8+', '9' => '9+', '10' => '10+'],
+
+    'prices' => [
+        50000, 75000, 100000, 125000, 150000, 175000, 200000, 225000, 250000, 275000, 300000, 350000, 400000,
+        450000, 500000, 600000, 700000, 800000, 900000, 1000000, 1250000, 1500000, 1750000, 2000000, 2500000,
+        3000000, 4000000, 5000000, 7500000, 10000000, 15000000, 20000000,
+    ],
+    'prices_rent' => [
+        300, 400, 500, 600, 700, 800, 900, 1000, 1250, 1500, 1750, 2000, 2500, 3000, 3500, 4000, 5000, 6000,
+        7000, 8000, 10000, 12500, 15000, 20000, 30000, 40000,
+    ],
+
+    // Newest first: next year's completions down to 1960.
+    'years'   => range((int) date('Y') + 3, 1960),
+    'covered' => [30, 50, 75, 100, 125, 150, 175, 200, 250, 300, 350, 400, 500, 600, 750, 1000, 2000],
+    'plot'    => [
+        100, 200, 300, 400, 500, 600, 750, 1000, 1250, 1500, 2000, 2500, 3000, 4000, 5000, 7500, 10000,
+        15000, 20000,
+    ],
 
     'conditions' => [
         'any'          => 'Any',
         'new'          => 'Brand new',
+        'key-ready'    => 'Key ready',
         'resale'       => 'Resale',
+        'used'         => 'Used',
+        'renovated'    => 'Recently renovated',
         'construction' => 'Under construction',
         'off-plan'     => 'Off-plan',
-        'renovated'    => 'Recently renovated',
+        'completed'    => 'Completed',
+        'incomplete'   => 'Incomplete',
     ],
+    // Offered for one register only; the rest are offered for both.
+    'conditions_only' => ['resale' => 'sale', 'used' => 'rent'],
 ];

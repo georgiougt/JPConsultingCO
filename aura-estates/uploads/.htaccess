@@ -1,4 +1,4 @@
-# Photographs only: nothing here may run. Deliberately no php_flag, which is a
+# Photographs and videos only: nothing here may run. Deliberately no php_flag, which is a
 # 500 for every picture on any server that does not use mod_php.
 Options -Indexes
 <FilesMatch "(?i)\.(php\d?|phtml|phar|phps|cgi|pl|py|sh|s?html?|svg)(\.|$)">

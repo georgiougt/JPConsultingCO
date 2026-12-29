@@ -24,7 +24,7 @@ $figures = array_filter([
 <?php /* The hero plate is the LCP element — start fetching it during head parsing. */ ?>
 <link rel="preload" as="image" href="<?= e($heroWide) ?>" imagesrcset="<?= e($heroSet) ?>" imagesizes="<?= e($heroSizes) ?>" media="(min-width: 1024px)" fetchpriority="high">
 <link rel="preload" as="image" href="<?= e($heroTall) ?>" media="(max-width: 1023px)" fetchpriority="high">
-<section class="hero on-dark relative flex min-h-[100svh] overflow-hidden bg-stone-900">
+<section class="hero on-dark relative z-10 flex min-h-[100svh] bg-stone-900">
 
     <!-- The Limassol seafront. On wide screens it glides once along the shore
          and comes to rest; see .hero-plate in tailwind.src.css. -->

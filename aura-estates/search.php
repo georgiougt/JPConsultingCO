@@ -24,7 +24,12 @@ $destination = $intent === 'rent' ? '/for-rent' : '/for-sale';
 
 $params = $_GET;
 unset($params['intent'], $params['page']);
-$params = array_filter($params, static fn ($value): bool => is_string($value) && $value !== '');
+// Several answers to one question (area[]=…) stay a list; anything else odd goes.
+$params = array_map(
+    static fn ($value) => is_array($value) ? array_values(array_filter($value, 'is_string')) : $value,
+    $params
+);
+$params = array_filter($params, static fn ($value): bool => $value !== '' && $value !== []);
 
 $query = http_build_query($params);
 

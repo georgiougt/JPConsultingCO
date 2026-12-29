@@ -9,6 +9,8 @@ module.exports = {
         './partials/**/*.php',
         './admin/**/*.php',
         './src/**/*.php',
+        './assets/app.js',
+        './assets/admin-media.js',
     ],
     theme: {
         extend: {

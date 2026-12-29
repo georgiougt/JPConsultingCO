@@ -9,16 +9,32 @@ $vocab = property_vocabulary();
 
 /** Human labels for whatever the visitor narrowed by. */
 $chips = [];
-if (!empty($filters['district'])) {
-    $chips[] = ['district' => null, 'area' => null, 'label' => $vocab['districts'][$filters['district']]['label'] ?? $filters['district']];
+/** One chip per choice of a filter that takes several; each removes only itself. */
+$many = static function (string $key, callable $label) use (&$chips, $filters): void {
+    foreach ((array) ($filters[$key] ?? []) as $value) {
+        $chips[] = [
+            $key    => array_values(array_diff($filters[$key], [$value])) ?: null,
+            'label' => $label($value),
+        ];
+    }
+};
+foreach ($filters['district'] as $district) {
+    // Its areas go with it.
+    $chips[] = [
+        'district' => array_values(array_diff($filters['district'], [$district])) ?: null,
+        'area'     => array_values(array_diff($filters['area'], array_keys($vocab['districts'][$district]['areas']))) ?: null,
+        'label'    => $vocab['districts'][$district]['label'],
+    ];
 }
-if (!empty($filters['area'])) {
-    $chips[] = ['area' => null, 'label' => property_area_label((string) $filters['district'], (string) $filters['area'])];
-}
+$many('area', static fn (string $area): string => property_area_label('', $area));
 if (!empty($filters['type'])) {
-    $chips[] = ['type' => null, 'label' => $vocab['types'][$filters['type']] ?? $filters['type']];
+    $chips[] = ['type' => null, 'subtype' => null, 'label' => $vocab['types'][$filters['type']] ?? $filters['type']];
 }
-if (!empty($filters['bedrooms'])) {
+$many('subtype', static fn (string $kind): string => t('subtype.' . $kind));
+$many('zoning', static fn (string $zone): string => t('zoning.' . $zone));
+if ($filters['bedrooms'] === 'studio') {
+    $chips[] = ['bedrooms' => null, 'label' => t('search.studio')];
+} elseif (!empty($filters['bedrooms'])) {
     $chips[] = ['bedrooms' => null, 'label' => t_plural('chip.beds', (int) $filters['bedrooms'])];
 }
 if (!empty($filters['price_min'])) {
@@ -30,8 +46,17 @@ if (!empty($filters['price_max'])) {
 if (!empty($filters['reference'])) {
     $chips[] = ['reference' => null, 'label' => t('chip.ref', ['ref' => $filters['reference']])];
 }
-if (!empty($filters['condition']) && $filters['condition'] !== 'any') {
-    $chips[] = ['condition' => null, 'label' => $vocab['conditions'][$filters['condition']] ?? $filters['condition']];
+$many('condition', static fn (string $condition): string => t('condition.' . $condition));
+foreach (['year' => t('search.year'), 'covered' => t('search.covered'), 'plot' => t('search.plot')] as $key => $label) {
+    [$from, $to] = [$filters[$key . '_min'], $filters[$key . '_max']];
+    if ($from || $to) {
+        $figure  = static fn (int $n): string => $key === 'year' ? (string) $n : number_format($n) . ' ' . t('unit.sqm');
+        $chips[] = [
+            $key . '_min' => null,
+            $key . '_max' => null,
+            'label'       => $label . ': ' . trim(($from ? $figure($from) : '') . ' – ' . ($to ? $figure($to) : '')),
+        ];
+    }
 }
 
 $sorts = [
@@ -79,8 +104,10 @@ $sorts = [
 
             <form method="get" class="flex min-w-0 items-center gap-3">
                 <?php foreach ($_GET as $key => $value): ?>
-                    <?php if ($key !== 'sort' && $key !== 'page' && is_string($value)): ?>
-                        <input type="hidden" name="<?= e($key) ?>" value="<?= e($value) ?>">
+                    <?php if ($key !== 'sort' && $key !== 'page'): ?>
+                        <?php foreach (array_filter((array) $value, 'is_string') as $one): ?>
+                            <input type="hidden" name="<?= e($key) . (is_array($value) ? '[]' : '') ?>" value="<?= e($one) ?>">
+                        <?php endforeach; ?>
                     <?php endif; ?>
                 <?php endforeach; ?>
                 <label for="sort" class="whitespace-nowrap text-xs font-semibold uppercase tracking-wider text-stone-500"><?= e(t('listings.sort_by')) ?></label>

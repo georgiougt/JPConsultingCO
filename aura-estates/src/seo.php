@@ -13,6 +13,10 @@
 
 declare(strict_types=1);
 
+// The street map on the property pages and in the panel.
+const MAP_TILES  = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+const MAP_CREDIT = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
+
 if (!function_exists('district_geo')) {
     /**
      * Approximate centre of each district we publish.
@@ -85,7 +89,8 @@ if (!function_exists('register_indexing')) {
                 $filters,
                 static fn ($value, string $key): bool => !in_array($key, ['intent', 'sort', 'page'], true)
                     && $value !== null
-                    && $value !== '',
+                    && $value !== ''
+                    && $value !== [],
                 ARRAY_FILTER_USE_BOTH
             );
         $page = (int) ($filters['page'] ?? 1);
@@ -206,12 +211,12 @@ if (!function_exists('property_schema')) {
 
         // A villa and a flat are different schema types; getting this right is
         // the difference between appearing in a house search and a generic one.
-        $isLand        = $property['type'] === 'plot';
+        $isLand        = !in_array($property['type'], ['house', 'apartment'], true);
         $residenceType = match ($property['type']) {
             'plot'                   => 'Place',
-            'apartment', 'penthouse' => 'Apartment',
-            'house', 'townhouse'     => 'House',
-            default                  => 'SingleFamilyResidence',
+            'apartment'              => 'Apartment',
+            'house'                  => 'SingleFamilyResidence',
+            default                  => 'Place',
         };
 
         $residence = [
@@ -251,11 +256,12 @@ if (!function_exists('property_schema')) {
         if (!$isLand && !empty($property['year_built'])) {
             $residence['yearBuilt'] = (int) $property['year_built'];
         }
-        if ($geo) {
+        $map = property_map($property);
+        if ($map || $geo) {
             $residence['geo'] = [
                 '@type'     => 'GeoCoordinates',
-                'latitude'  => $geo['lat'],
-                'longitude' => $geo['lng'],
+                'latitude'  => $map['lat'] ?? $geo['lat'],
+                'longitude' => $map['lng'] ?? $geo['lng'],
             ];
         }
 

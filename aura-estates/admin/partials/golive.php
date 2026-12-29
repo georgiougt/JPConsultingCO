@@ -161,10 +161,10 @@ if (!function_exists('golive_checks')) {
 
         $limit    = upload_limit();
         $checks[] = $check(
-            function_exists('imagecreatefromjpeg') && function_exists('imagecreatefromwebp') && is_writable((string) site('uploads')),
+            function_exists('imagecreatefromjpeg') && function_exists('imagewebp') && is_writable((string) site('uploads')),
             'Photographs can be uploaded and processed.',
             is_writable((string) site('uploads'))
-                ? 'Photographs cannot be processed: ask the hosting company to switch on PHP\'s GD extension.'
+                ? 'Photographs cannot be processed: ask the hosting company to switch on PHP\'s GD extension, with WebP.'
                 : 'Photographs cannot be saved: the uploads folder is not writable.'
         );
         $checks[] = $check(

@@ -47,6 +47,7 @@ $area   = static fn (int $size): string => $size > 0 ? number_format($size) . ' 
 $facts = array_filter([
     t('property.reference')  => $property['ref'],
     t('property.type')       => $property['type_label'],
+    t('search.zoning')       => $vocab['zonings'][$property['zoning']] ?? '',
     t('property.bedrooms')   => $property['beds'] > 0 ? (string) $property['beds'] : '',
     t('property.bathrooms')  => $property['baths'] > 0 ? (string) $property['baths'] : '',
     t('property.covered')    => $area($property['covered']),
@@ -80,7 +81,7 @@ page(
                 'location' => $property['location'],
                 'beds'     => (int) $property['beds'],
                 'bedword'  => t_plural('plural.bed', (int) $property['beds']),
-                'type'     => mb_strtolower($vocab['types'][$property['type']] ?? ''),
+                'type'     => mb_strtolower($property['type_label']),
                 'intent'   => $isRent
                     ? t('property.title_rent')
                     : t('property.title_sale'),
@@ -200,6 +201,13 @@ page(
                             </div>
                         <?php endforeach; ?>
                     </dl>
+
+                    <?php if ($property['video'] !== '') {
+                        render(__DIR__ . '/partials/property-video.php', ['property' => $property]);
+                    } ?>
+                    <?php if ($map = property_map($property)) {
+                        render(__DIR__ . '/partials/property-map.php', ['property' => $property, 'map' => $map]);
+                    } ?>
 
                     <p class="mt-10 rounded-xl bg-sand-50 px-5 py-4 text-xs leading-relaxed text-stone-600 ring-1 ring-sand-200">
                         <?= e(t('property.disclaimer')) ?>

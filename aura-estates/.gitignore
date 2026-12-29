@@ -8,4 +8,5 @@ uploads/*
 storage/sessions/
 storage/*.txt
 storage/backups/
+storage/incoming/
 src/config.local.php

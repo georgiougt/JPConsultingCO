@@ -24,11 +24,15 @@ if (!function_exists('property_hydrate')) {
         $row['plot']   = (int) $row['plot'];
         $row['price']  = (int) $row['price'];
         $row['featured'] = (bool) $row['featured'];
+        $row['lat']    = is_numeric($row['lat'] ?? null) ? (float) $row['lat'] : null;
+        $row['lng']    = is_numeric($row['lng'] ?? null) ? (float) $row['lng'] : null;
 
         $vocab            = property_vocabulary();
         $row['area_label']     = property_area_label($row['district'], $row['area']);
         $row['district_label'] = $vocab['districts'][$row['district']]['label'] ?? ucfirst((string) $row['district']);
-        $row['type_label']     = $vocab['types'][$row['type']] ?? ucfirst((string) $row['type']);
+        // "Villa" says more than "House"; without a kind the type has to do.
+        $row['type_label']     = $vocab['subtypes'][$row['type']][$row['subtype'] ?? '']
+            ?? $vocab['types'][$row['type']] ?? ucfirst((string) $row['type']);
         $row['location']       = trim($row['area_label'] . ', ' . $row['district_label'], ', ');
 
         return $row;
@@ -62,16 +66,26 @@ if (!function_exists('property_hydrate_all')) {
     }
 }
 
+if (!function_exists('area_sort_key')) {
+    /** Alphabetical order that does not put accented capitals (Άγιος) last. */
+    function area_sort_key(string $name): string
+    {
+        return strtr(mb_strtolower($name, 'UTF-8'), [
+            'ά' => 'α', 'έ' => 'ε', 'ή' => 'η', 'ί' => 'ι', 'ϊ' => 'ι', 'ΐ' => 'ι', 'ό' => 'ο',
+            'ύ' => 'υ', 'ϋ' => 'υ', 'ΰ' => 'υ', 'ώ' => 'ω', 'ς' => 'σ', 'ё' => 'е',
+        ]);
+    }
+}
+
 if (!function_exists('property_vocabulary')) {
     /**
      * The search vocabulary, with every label in the current language.
      *
      * data/search.php stays the single source of the STRUCTURE — which
-     * districts exist, which areas sit under them, the price ladder. Only the
-     * human-readable labels are overlaid from the translation catalogue, so
-     * adding a district is still a one-file change and the three catalogues
-     * simply gain a key. A label with no translation falls back to English
-     * rather than disappearing.
+     * districts and types exist, the price ladder. Only the human-readable
+     * labels are overlaid from the translation catalogue. A label with no
+     * translation falls back to English rather than disappearing. The areas
+     * carry their names in all three languages, in data/areas.php.
      */
     function property_vocabulary(): array
     {
@@ -86,10 +100,21 @@ if (!function_exists('property_vocabulary')) {
 
         foreach ($vocab['districts'] as $key => $district) {
             $vocab['districts'][$key]['label'] = t('district.' . $key);
-            foreach (array_keys($district['areas']) as $area) {
-                $vocab['districts'][$key]['areas'][$area] = t('area.' . $area);
+            // Areas have their own file, in this order of languages.
+            $at    = ['en' => 0, 'el' => 1, 'ru' => 2][$locale] ?? 0;
+            $names = array_map(static fn (array $area): string => $area[$at] ?? $area[0], $district['areas']);
+            uasort($names, static fn (string $a, string $b): int => area_sort_key($a) <=> area_sort_key($b));
+            $vocab['districts'][$key]['areas'] = $names;
+        }
+        foreach ($vocab['subtypes'] as $type => $kinds) {
+            foreach (array_keys($kinds) as $key) {
+                $vocab['subtypes'][$type][$key] = t('subtype.' . $key);
             }
         }
+        foreach (array_keys($vocab['zonings']) as $key) {
+            $vocab['zonings'][$key] = t('zoning.' . $key);
+        }
+        $vocab['bedrooms']['studio'] = t('search.studio');
         foreach (array_keys($vocab['types']) as $key) {
             $vocab['types'][$key] = t('type.' . $key);
         }
@@ -161,12 +186,43 @@ if (!function_exists('property_filters_from_request')) {
         $str = static fn (string $key): ?string => input_string($query, $key) ?: null;
         $int = static fn (string $key): ?int => $str($key) !== null ? (int) $str($key) : null;
 
+        // Filters that take several answers arrive as area[]=a&area[]=b; links
+        // may carry a single plain value.
+        $list = static function (string $key, array $known) use ($query): array {
+            $given = $query[$key] ?? [];
+            $given = array_filter(is_array($given) ? $given : [$given], 'is_string');
+
+            return array_values(array_unique(array_filter(
+                $given,
+                static fn (string $value): bool => isset($known[$value])
+            )));
+        };
+
+        $vocab   = property_vocabulary();
+        $type    = $str('type');
+        $subtype = $list('subtype', array_merge(...array_values($vocab['subtypes'])));
+        // Links from when these were types of their own.
+        $former = ['villa' => 'house', 'estate' => 'house', 'penthouse' => 'apartment', 'marina' => 'apartment'];
+        if (isset($former[$type])) {
+            $subtype = [$type];
+            $type    = $former[$type];
+        }
+        // Kinds of another type, and zones of a house, would find nothing.
+        if ($type !== null) {
+            $subtype = array_values(array_filter(
+                $subtype,
+                static fn (string $kind): bool => isset($vocab['subtypes'][$type][$kind])
+            ));
+        }
+
         return [
             'intent'      => $str('intent'),
-            'district'    => $str('district'),
-            'area'        => $str('area'),
-            'type'        => $str('type'),
-            'bedrooms'    => $int('bedrooms'),
+            'district'    => $list('district', $vocab['districts']),
+            'area'        => $list('area', array_merge(...array_column($vocab['districts'], 'areas'))),
+            'type'        => $type,
+            'subtype'     => $subtype,
+            'zoning'      => in_array($type, [null, 'plot'], true) ? $list('zoning', $vocab['zonings']) : [],
+            'bedrooms'    => $str('bedrooms') === 'studio' ? 'studio' : $int('bedrooms'),
             'price_min'   => $int('price_min'),
             'price_max'   => $int('price_max'),
             'reference'   => $str('reference'),
@@ -176,7 +232,7 @@ if (!function_exists('property_filters_from_request')) {
             'covered_max' => $int('covered_max'),
             'plot_min'    => $int('plot_min'),
             'plot_max'    => $int('plot_max'),
-            'condition'   => $str('condition'),
+            'condition'   => array_values(array_diff($list('condition', $vocab['conditions']), ['any'])),
             'sort'        => $str('sort') ?? 'newest',
             'page'        => max(1, $int('page') ?? 1),
         ];
@@ -194,25 +250,50 @@ if (!function_exists('property_where')) {
             $where[] = "status <> 'draft'";
         }
 
-        $simple = [
-            'intent'   => 'intent',
-            'district' => 'district',
-            'area'     => 'area',
-            'type'     => 'type',
-        ];
-        foreach ($simple as $key => $column) {
+        foreach (['intent', 'type'] as $key) {
             if (!empty($f[$key])) {
-                $where[]            = "$column = :$key";
-                $params[":$key"]    = $f[$key];
+                $where[]         = "$key = :$key";
+                $params[":$key"] = $f[$key];
             }
         }
 
-        if (!empty($f['condition']) && $f['condition'] !== 'any') {
-            $where[]             = 'condition = :condition';
-            $params[':condition'] = $f['condition'];
+        // "$column is one of these", with a placeholder for each.
+        $oneOf = static function (string $column, array $values) use (&$params): string {
+            $names = [];
+            foreach (array_values($values) as $i => $value) {
+                $names[]                  = ":{$column}_$i";
+                $params[":{$column}_$i"] = $value;
+            }
+
+            return "$column IN (" . implode(', ', $names) . ')';
+        };
+        foreach (['subtype', 'zoning', 'condition'] as $key) {
+            if (!empty($f[$key])) {
+                $where[] = $oneOf($key, (array) $f[$key]);
+            }
         }
 
-        if (!empty($f['bedrooms'])) {
+        // Areas narrow their own district only: Limassol Marina with all of
+        // Paphos means exactly that, not the marina alone.
+        $areas = (array) ($f['area'] ?? []);
+        $whole = array_filter(
+            (array) ($f['district'] ?? []),
+            static fn (string $district): bool => !array_intersect(
+                $areas,
+                array_keys(property_vocabulary()['districts'][$district]['areas'] ?? [])
+            )
+        );
+        $places = array_filter([
+            $areas ? $oneOf('area', $areas) : '',
+            $whole ? $oneOf('district', $whole) : '',
+        ]);
+        if ($places) {
+            $where[] = '(' . implode(' OR ', $places) . ')';
+        }
+
+        if (($f['bedrooms'] ?? null) === 'studio') {
+            $where[] = "beds = 0 AND type = 'apartment'";
+        } elseif (!empty($f['bedrooms'])) {
             $where[]           = 'beds >= :bedrooms';
             $params[':bedrooms'] = (int) $f['bedrooms'];
         }
@@ -445,13 +526,18 @@ if (!function_exists('property_save')) {
         $columns = [
             'ref', 'slug', 'title', 'intent', 'status', 'district', 'area', 'type',
             'price', 'beds', 'baths', 'covered', 'plot', 'year_built', 'condition',
-            'badges', 'blurb', 'description', 'image', 'featured',
+            'badges', 'blurb', 'description', 'image', 'featured', 'subtype', 'zoning', 'lat', 'lng', 'map_mode',
+            'video', 'video_poster',
         ];
 
         $row = [];
         foreach ($columns as $column) {
             $row[$column] = $data[$column] ?? null;
         }
+        foreach (['subtype', 'zoning', 'video', 'video_poster'] as $column) {
+            $row[$column] ??= '';
+        }
+        $row['map_mode'] ??= 'off';
         $row['badges'] = is_array($row['badges'])
             ? json_encode(array_values(array_filter($row['badges'])))
             : ($row['badges'] ?: '[]');
@@ -498,7 +584,7 @@ if (!function_exists('property_delete')) {
         if (!$property) {
             return;
         }
-        $photos = property_images($property);
+        $photos = array_merge(property_images($property), [$property['video'], $property['video_poster']]);
 
         // property_images rows go with the listing (ON DELETE CASCADE).
         db()->prepare('DELETE FROM properties WHERE id = ?')->execute([$id]);
@@ -538,6 +624,56 @@ if (!function_exists('property_images_save')) {
         }
 
         db()->prepare('UPDATE properties SET image = ? WHERE id = ?')->execute([$paths[0] ?? '', $id]);
+    }
+}
+
+if (!function_exists('property_map')) {
+    /**
+     * What the map of a listing may show, or null for no map.
+     *
+     * 'area' never gives the spot away: the point is moved to the nearest one of a
+     * fixed grid of about 500 m, and the circle around it is wide enough to
+     * hold the property. The page never contains the real coordinates.
+     *
+     * @return array{lat: float, lng: float, exact: bool, radius: int}|null
+     */
+    function property_map(array $property): ?array
+    {
+        $exact = $property['map_mode'] === 'exact';
+        if ($property['lat'] === null || $property['lng'] === null || (!$exact && $property['map_mode'] !== 'area')) {
+            return null;
+        }
+        $grid = static fn (float $degrees): float => round(round($degrees / 0.005) * 0.005, 3);
+
+        return [
+            'lat'    => $exact ? $property['lat'] : $grid($property['lat']),
+            'lng'    => $exact ? $property['lng'] : $grid($property['lng']),
+            'exact'  => $exact,
+            'radius' => 500,
+        ];
+    }
+}
+
+if (!function_exists('coordinates_parse')) {
+    /**
+     * "34.7071, 33.0226" as Google Maps copies it, or a Google Maps link.
+     * Null for anything that is not a place in Cyprus.
+     *
+     * @return array{0: float, 1: float}|null
+     */
+    function coordinates_parse(string $text): ?array
+    {
+        $number = '(-?\d{1,3}\.\d+)';
+        // In a link, !3d…!4d… is the place itself and @… only the view of it.
+        if (!preg_match("/!3d$number!4d$number/", $text, $m)
+            && !preg_match("/@$number,$number/", $text, $m)
+            && !preg_match("/[?&](?:q|query|ll)=$number(?:,|%2C)\s*$number/i", $text, $m)
+            && !preg_match("/^\s*\(?$number\s*[,;\s]\s*$number\)?\s*$/", $text, $m)) {
+            return null;
+        }
+        [$lat, $lng] = [round((float) $m[1], 6), round((float) $m[2], 6)];
+
+        return $lat > 34.4 && $lat < 35.8 && $lng > 32.1 && $lng < 34.7 ? [$lat, $lng] : null;
     }
 }
 
