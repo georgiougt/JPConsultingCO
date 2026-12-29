@@ -33,10 +33,8 @@ $languages = array_map(
 
         <!-- Wordmark -->
         <a href="<?= e(url('/')) ?>" class="group flex shrink-0 items-baseline gap-2 whitespace-nowrap">
-            <span class="font-display text-2xl font-semibold tracking-tight text-white transition-colors duration-400"
-                  data-ink>JP</span>
-            <span class="text-[0.65rem] uppercase tracking-wider text-white/80 min-[390px]:tracking-widest transition-colors duration-400"
-                  data-ink-muted>Consulting Co</span>
+            <span class="font-display text-[1.05rem] font-semibold tracking-tight text-white transition-colors duration-400 min-[410px]:text-xl sm:text-2xl lg:text-xl xl:text-2xl"
+                  data-ink><?= wordmark('text-sand-300 transition-colors duration-400', 'data-ink-accent') ?></span>
         </a>
 
         <!-- Desktop navigation -->
@@ -92,7 +90,7 @@ $languages = array_map(
                data-ink-nav><?= e(site('phone')) ?></a>
 
             <a href="<?= e(url('/contact')) ?>"
-               class="whitespace-nowrap rounded-full bg-brand-600 px-4 py-2.5 text-xs font-semibold text-white shadow-lg shadow-brand-600/20 transition-all duration-300 hover:bg-brand-700 hover:shadow-xl sm:px-5 sm:text-sm">
+               class="hidden min-[375px]:block whitespace-nowrap rounded-full bg-brand-600 px-4 py-2.5 text-xs font-semibold text-white shadow-lg shadow-brand-600/20 transition-all duration-300 hover:bg-brand-700 hover:shadow-xl sm:px-5 sm:text-sm">
                 <span class="sm:hidden"><?= e(t('nav.enquire')) ?></span>
                 <span class="hidden sm:inline"><?= e(t('nav.book')) ?></span>
             </a>

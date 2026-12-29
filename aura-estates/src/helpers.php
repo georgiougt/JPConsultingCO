@@ -61,3 +61,15 @@ if (!function_exists('render')) {
         require $partial;
     }
 }
+
+if (!function_exists('wordmark')) {
+    /**
+     * The name set as a logo, for inside a link or paragraph. The capitals and
+     * spacing are the client's own: one lower-case word, with "market" picked
+     * out so that it still reads as three.
+     */
+    function wordmark(string $accent = 'text-sand-300', string $attributes = ''): string
+    {
+        return 'realestate<span class="italic ' . e($accent) . '"' . ($attributes !== '' ? ' ' . $attributes : '') . '>market</span>.cy';
+    }
+}

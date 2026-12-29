@@ -1,5 +1,5 @@
 <?php
-/** /about — who JP Consulting Co are, how they work, and who the client deals with. */
+/** /about — who realestatemarket.cy are, how they work, and who the client deals with. */
 
 declare(strict_types=1);
 

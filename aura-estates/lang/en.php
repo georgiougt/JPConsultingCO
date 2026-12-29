@@ -43,7 +43,7 @@ return [
     'hero.h1_em'       => 'Mediterranean',
     'hero.h1_line2'    => 'Living',
     'hero.lede'        => "A private collection of beachfront villas, marina penthouses and hillside estates — represented exclusively across the island's most sought-after coastlines.",
-    'hero.alt'         => 'Open-plan living space in a contemporary Mediterranean villa',
+    'hero.alt'         => 'The Limassol seafront at golden hour, with towers along the shore and the sun on the sea',
     'hero.listed'      => 'Properties listed',
 
     'featured.eyebrow' => 'The Collection',
@@ -121,9 +121,9 @@ return [
 
     // ---- About / Contact ----------------------------------------------
     'about.head'        => 'About Us | Estate Agency in Cyprus',
-    'about.description' => 'JP Consulting Co helps private clients buy, sell and rent property in Cyprus, with offices in Limassol, Larnaca and London.',
+    'about.description' => 'realestatemarket.cy helps private clients buy, sell and rent property in Cyprus, with offices in Limassol, Larnaca and London.',
     'contact.head'        => 'Contact | Estate Agents in Limassol, Cyprus',
-    'contact.description' => 'Talk to JP Consulting Co about buying, selling or letting property in Cyprus. Offices in Limassol, Larnaca and London. Call :phone.',
+    'contact.description' => 'Talk to realestatemarket.cy about buying, selling or letting property in Cyprus. Offices in Limassol, Larnaca and London. Call :phone.',
 
     // ---- 404 ----------------------------------------------------------
     'error.404_title' => 'Page not found',
@@ -273,7 +273,7 @@ return [
     // ---- About page ------------------------------------------------------
     'about.eyebrow' => 'About us',
     'about.h1' => 'A small agency, deliberately',
-    'about.lede' => 'JP Consulting Co helps private clients buy, sell and rent property in Cyprus.',
+    'about.lede' => 'realestatemarket.cy helps private clients buy, sell and rent property in Cyprus.',
     'about.mission_eyebrow' => 'Our mission',
     'about.mission_title' => 'To make buying property in Cyprus as unremarkable as buying property at home',
     'about.mission_p1' => 'Most of our clients are buying in a legal system they do not know, in a language they do not read, from several thousand kilometres away. That asymmetry is where Cyprus property has historically gone wrong for foreign buyers — not in the price, but in what was not explained.',
@@ -403,7 +403,7 @@ return [
     'form.leave_blank' => 'Leave this blank',
     'form.privacy_link' => 'Privacy and cookies',
     'privacy.head' => 'Privacy and Cookies',
-    'privacy.description' => 'What JP Consulting Co does with the details you send through this website, which cookie it uses, and how to have your details corrected or deleted.',
+    'privacy.description' => 'What realestatemarket.cy does with the details you send through this website, which cookie it uses, and how to have your details corrected or deleted.',
     'privacy.eyebrow' => 'Your details',
     'privacy.h1' => 'Privacy and cookies',
     'privacy.lede' => 'What this website does with your details, in plain words.',

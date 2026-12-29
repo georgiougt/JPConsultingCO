@@ -61,7 +61,7 @@ if (!function_exists('render_failure')) {
                 <meta charset="utf-8">
                 <meta name="viewport" content="width=device-width, initial-scale=1">
                 <meta name="robots" content="noindex">
-                <title>Something went wrong — JP Consulting Co</title>
+                <title>Something went wrong — realestatemarket.cy</title>
                 <style>
                     body { margin: 0; min-height: 100vh; display: flex; align-items: center;
                            justify-content: center; background: #fafaf9; color: #1c1917;

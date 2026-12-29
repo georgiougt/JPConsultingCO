@@ -112,6 +112,7 @@ p { text-wrap: pretty; }
     box-shadow: 0 1px 0 rgba(28, 25, 23, 0.08);
 }
 #site-header[data-state="solid"] [data-ink]           { color: #1c1917; }
+#site-header[data-state="solid"] [data-ink-accent]    { color: #7a5313; }
 #site-header[data-state="solid"] [data-ink-muted]     { color: #57534e; }
 #site-header[data-state="solid"] [data-ink-nav]       { color: #44403c; }
 #site-header[data-state="solid"] [data-ink-nav]:hover { color: #7a5313; }
@@ -214,6 +215,39 @@ html:not(.js) .js-only { display: none; }
 /* Footer links: a comfortable height to tap. */
 footer li a, footer address a { display: inline-block; padding-block: .25rem; }
 footer ul.space-y-3 > li + li, footer address p + p { margin-top: .25rem !important; }
+
+/* Home page panorama. One glide of under five seconds, then still: longer
+   motion would need a pause button. */
+@media (min-width: 1024px) {
+    .hero-plate { container-type: size; }
+    .hero-plate img { width: max(112cqw, 196.6cqh); max-width: none; }
+    @media (prefers-reduced-motion: no-preference) {
+        .hero-plate img { animation: hero-glide 4.8s cubic-bezier(.45, 0, .15, 1) both; }
+        .hero-words { animation: hero-rise 1.1s .15s cubic-bezier(.22, .7, .2, 1) both; }
+    }
+}
+/* Laptops and up: from the open sea to the city, stopping with the Oval just
+   inside the right-hand edge and the other towers clear of the words. */
+@media (min-width: 1280px) and (min-aspect-ratio: 4/3) {
+    .hero-plate img { --rest: min(0px, 100cqw - 90%); --from: 0px; transform: translate3d(var(--rest), 0, 0); }
+}
+/* A soft shadow behind the words alone, so the sky keeps its light elsewhere. */
+.hero-words { position: relative; isolation: isolate; }
+@media (min-width: 1024px) {
+    .hero-words::before {
+        content: ''; position: absolute; z-index: -1; pointer-events: none;
+        inset: -30% auto -22% -28%; width: min(82rem, 118%);
+        background: radial-gradient(closest-side, rgb(28 25 23 / .74), rgb(28 25 23 / .66) 45%, rgb(28 25 23 / 0));
+    }
+}
+@keyframes hero-glide {
+    from { transform: translate3d(var(--from, calc(100cqw - 100%)), 0, 0); }
+    to   { transform: translate3d(var(--rest, 0px), 0, 0); }
+}
+@keyframes hero-rise {
+    from { opacity: 0; transform: translateY(18px); }
+    to   { opacity: 1; transform: none; }
+}
 
 @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after {

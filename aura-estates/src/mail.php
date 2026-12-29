@@ -38,11 +38,11 @@ if (!function_exists('send_mail')) {
 
         $from    = (string) site('mail_from');
         $headers = [
-            'From'         => site('name') . ' <' . $from . '>',
+            'From'         => '"' . addcslashes((string) site('name'), '"\\') . '" <' . $from . '>',
             'Content-Type' => 'text/plain; charset=UTF-8',
             'Content-Transfer-Encoding' => 'quoted-printable',
             'MIME-Version' => '1.0',
-            'X-Mailer'     => 'jpconsulting-site',
+            'X-Mailer'     => 'website',
         ];
 
         if ($replyTo !== null && filter_var($replyTo, FILTER_VALIDATE_EMAIL)) {

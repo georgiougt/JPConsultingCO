@@ -1,6 +1,6 @@
 <?php
 /**
- * JP Consulting Co — site-wide constants.
+ * realestatemarket.cy — site-wide constants.
  *
  * Everything here is placeholder content pending the client's real details;
  * it is the single place to change them. No secrets live in this file — the
@@ -10,7 +10,8 @@
 declare(strict_types=1);
 
 $config = [
-    'name'       => 'JP Consulting Co',
+    'name'       => 'realestatemarket.cy',
+    // The registered company behind the name, in the footer and privacy page.
     'legal'      => 'JP Consulting Co Ltd',
     // Licence / registration number. Blank hides it everywhere; agencies in
     // Cyprus must show theirs, so it has to be filled in before launch.
@@ -20,15 +21,15 @@ $config = [
     'phone_href' => '+35725000000',
     // International format, digits only ('35799123456'). Blank hides WhatsApp.
     'whatsapp'   => '',
-    'email'      => 'private@jpconsulting.co',
+    'email'      => 'private@realestatemarket.cy',
     'address'    => ['28 Oktovriou Avenue 249', 'Olympic Residence', '3035 Limassol'],
     'offices'    => ['Limassol', 'Larnaca', 'London'],
 
     // Where enquiry notifications go, and the address they are sent from.
     // mail_from MUST be on the site's own domain or SPF will fail and the
     // notifications will be filtered as spam.
-    'notify_email' => 'private@jpconsulting.co',
-    'mail_from'    => 'no-reply@jpconsulting.co',
+    'notify_email' => 'private@realestatemarket.cy',
+    'mail_from'    => 'no-reply@realestatemarket.cy',
 
     // The one public address of the site, e.g. 'https://www.example.com' (no
     // trailing slash). Until it is set, absolute links follow whatever host the
@@ -40,8 +41,11 @@ $config = [
     // Leave empty when visitors reach the server directly.
     'trusted_proxies' => [],
 
+    // What new listing references start with: REM-1043, REM-1044…
+    'ref_prefix' => 'REM',
+
     // Default social share image, used by pages with no picture of their own.
-    'og_image'   => 'https://images.pexels.com/photos/1571460/pexels-photo-1571460.jpeg',
+    'og_image'   => 'assets/images/share.jpg',
 
     // Filesystem paths. storage/ and src/ are denied to the web server in .htaccess.
     'db'         => __DIR__ . '/../storage/jpconsulting.sqlite',

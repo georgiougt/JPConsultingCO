@@ -4,7 +4,7 @@
         <div class="grid gap-12 lg:grid-cols-[1.4fr_1fr_1fr_1fr]">
 
             <div class="max-w-sm">
-                <p class="font-display text-3xl font-semibold text-white">JP <span class="text-sand-300">Consulting Co</span></p>
+                <p class="font-display text-3xl font-semibold text-white"><?= wordmark() ?></p>
                 <p class="mt-4 text-sm leading-relaxed text-stone-400">
                     <?= e(t('footer.blurb', [
                         'offices' => implode(', ', array_map('city_label', (array) site('offices'))),

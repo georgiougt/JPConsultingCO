@@ -36,7 +36,7 @@ if ($fresh) {
 
 $properties = [
     [
-        'ref' => 'JP-1042', 'title' => 'Villa Thalassa', 'intent' => 'sale',
+        'ref' => 'REM-1042', 'title' => 'Villa Thalassa', 'intent' => 'sale',
         'district' => 'limassol', 'area' => 'germasogeia', 'type' => 'villa',
         'price' => 4850000, 'beds' => 5, 'baths' => 6, 'covered' => 620, 'plot' => 1450,
         'year_built' => 2024, 'condition' => 'new', 'featured' => 1,
@@ -46,7 +46,7 @@ $properties = [
         'description' => "Villa Thalassa occupies one of the last undeveloped frontline plots on the Amathus coast road, a stretch where the older villas were built in the 1980s and rarely change hands.\n\nThe house is arranged over three levels. The lower floor opens directly onto the shoreline terrace and holds the spa, gym and staff quarters. The main floor is a single 18-metre living space with a retractable glass wall to the pool deck, and the upper floor carries all five bedroom suites, each with its own sea-facing terrace.\n\nThe plot includes 40 metres of private shoreline with a permitted timber deck, and the property is sold with full title deeds.",
     ],
     [
-        'ref' => 'JP-0987', 'title' => 'Casa Aphrodite', 'intent' => 'sale',
+        'ref' => 'REM-0987', 'title' => 'Casa Aphrodite', 'intent' => 'sale',
         'district' => 'paphos', 'area' => 'peyia', 'type' => 'villa',
         'price' => 3290000, 'beds' => 4, 'baths' => 5, 'covered' => 480, 'plot' => 2100,
         'year_built' => 2022, 'condition' => 'resale', 'featured' => 1,
@@ -56,7 +56,7 @@ $properties = [
         'description' => "Set above the Peyia sea caves, Casa Aphrodite is a study in restraint: three stone volumes stepped into the slope, connected by a glazed spine that frames the Akamas headland from every room.\n\nThe living pavilion cantilevers four metres over the lower terrace, so the view from the main seating area is uninterrupted sea. Sunset falls directly along the axis of the pool between late March and September.\n\nThe property is offered furnished, to the specification of the original architect.",
     ],
     [
-        'ref' => 'JP-1121', 'title' => 'The Olive Residence', 'intent' => 'sale',
+        'ref' => 'REM-1121', 'title' => 'The Olive Residence', 'intent' => 'sale',
         'district' => 'limassol', 'area' => 'pissouri', 'type' => 'estate',
         'price' => 2740000, 'beds' => 4, 'baths' => 4, 'covered' => 410, 'plot' => 1800,
         'year_built' => 2018, 'condition' => 'renovated', 'featured' => 1,
@@ -66,7 +66,7 @@ $properties = [
         'description' => "The Olive Residence sits on a terraced hillside above Pissouri Bay, within a grove of 60 olive trees, the oldest of which are over a century old and remain in production.\n\nThe house was rebuilt in 2018 behind its original dry-stone retaining walls. Living space is on one level, opening to a covered loggia that runs the full length of the south elevation, with the bay visible between the trees.\n\nA separate two-room guest cottage sits at the lower boundary of the plot.",
     ],
     [
-        'ref' => 'JP-1160', 'title' => 'Marina Penthouse 21', 'intent' => 'sale',
+        'ref' => 'REM-1160', 'title' => 'Marina Penthouse 21', 'intent' => 'sale',
         'district' => 'limassol', 'area' => 'marina', 'type' => 'penthouse',
         'price' => 5600000, 'beds' => 3, 'baths' => 4, 'covered' => 355, 'plot' => 0,
         'year_built' => 2026, 'condition' => 'new', 'featured' => 1,
@@ -76,7 +76,7 @@ $properties = [
         'description' => "A full-floor penthouse on the last residential building of the marina's western arm, with lift access opening directly into the apartment.\n\nThe living space wraps the corner of the building, giving a 270-degree outlook across the harbour, the old town and the open sea. The wrap-around terrace runs to 120 square metres.\n\nAn 18-metre berth in the marina is included in the sale and transfers with the title.",
     ],
     [
-        'ref' => 'JP-1014', 'title' => 'Villa Kyrenia Sands', 'intent' => 'sale',
+        'ref' => 'REM-1014', 'title' => 'Villa Kyrenia Sands', 'intent' => 'sale',
         'district' => 'paphos', 'area' => 'coral-bay', 'type' => 'villa',
         'price' => 1980000, 'beds' => 4, 'baths' => 3, 'covered' => 320, 'plot' => 960,
         'year_built' => 2020, 'condition' => 'resale', 'featured' => 0,
@@ -86,7 +86,7 @@ $properties = [
         'description' => "A courtyard villa four streets back from Coral Bay beach, arranged around a shaded central atrium that keeps the living space cool through August without air conditioning.\n\nThe house has a documented short-let history and is one of the few properties in this file sold with its forward bookings in place.",
     ],
     [
-        'ref' => 'JP-1188', 'title' => 'Cape Greco House', 'intent' => 'sale',
+        'ref' => 'REM-1188', 'title' => 'Cape Greco House', 'intent' => 'sale',
         'district' => 'famagusta', 'area' => 'protaras', 'type' => 'villa',
         'price' => 2150000, 'beds' => 5, 'baths' => 4, 'covered' => 445, 'plot' => 1250,
         'year_built' => 2025, 'condition' => 'new', 'featured' => 0,
@@ -96,7 +96,7 @@ $properties = [
         'description' => "The last plot before the Cape Greco national park boundary, which means the eastern outlook cannot be built out.\n\nThe house is deliberately low — a single storey stretched along the contour, with a roof terrace as the only upper element. Full home automation is installed and commissioned.",
     ],
     [
-        'ref' => 'JP-1203', 'title' => 'Aphrodite Hills Fairway Villa', 'intent' => 'sale',
+        'ref' => 'REM-1203', 'title' => 'Aphrodite Hills Fairway Villa', 'intent' => 'sale',
         'district' => 'paphos', 'area' => 'aphrodite', 'type' => 'villa',
         'price' => 1650000, 'beds' => 4, 'baths' => 4, 'covered' => 295, 'plot' => 880,
         'year_built' => 2015, 'condition' => 'resale', 'featured' => 0,
@@ -106,7 +106,7 @@ $properties = [
         'description' => "Positioned on the seventh fairway with the tee box screened by mature planting, this villa comes with full resort membership: spa, clubhouse, tennis academy and the resort's managed rental programme.",
     ],
     [
-        'ref' => 'JP-1210', 'title' => 'Old Town Townhouse', 'intent' => 'sale',
+        'ref' => 'REM-1210', 'title' => 'Old Town Townhouse', 'intent' => 'sale',
         'district' => 'nicosia', 'area' => 'old-town', 'type' => 'house',
         'price' => 720000, 'beds' => 3, 'baths' => 2, 'covered' => 210, 'plot' => 180,
         'year_built' => 1935, 'condition' => 'renovated', 'featured' => 0,
@@ -116,7 +116,7 @@ $properties = [
         'description' => "Inside the Venetian walls, on a pedestrian lane a few minutes from Ledra Street. The restoration kept the original sandstone arches, timber ceilings and the courtyard's citrus trees, and added underfloor heating and a new services core.\n\nListed status applies to the street elevation and the courtyard walls.",
     ],
     [
-        'ref' => 'JP-1215', 'title' => 'Mackenzie Beach Apartment', 'intent' => 'sale',
+        'ref' => 'REM-1215', 'title' => 'Mackenzie Beach Apartment', 'intent' => 'sale',
         'district' => 'larnaca', 'area' => 'mackenzie', 'type' => 'apartment',
         'price' => 545000, 'beds' => 2, 'baths' => 2, 'covered' => 118, 'plot' => 0,
         'year_built' => 2023, 'condition' => 'new', 'featured' => 0,
@@ -126,7 +126,7 @@ $properties = [
         'description' => "A corner apartment with a dual-aspect living room, one street back from the Mackenzie strip and a ten-minute drive from Larnaca airport.\n\nThe building has a rooftop pool and is managed by a resident committee.",
     ],
     [
-        'ref' => 'JP-2001', 'title' => 'Marina Apartment, Long Let', 'intent' => 'rent',
+        'ref' => 'REM-2001', 'title' => 'Marina Apartment, Long Let', 'intent' => 'rent',
         'district' => 'limassol', 'area' => 'marina', 'type' => 'apartment',
         'price' => 6500, 'beds' => 2, 'baths' => 2, 'covered' => 145, 'plot' => 0,
         'year_built' => 2021, 'condition' => 'resale', 'featured' => 1,
@@ -136,7 +136,7 @@ $properties = [
         'description' => "A furnished apartment on the promenade level of the marina, available on a minimum twelve-month lease. Service charges and the berth-holders' club membership are included in the monthly figure; utilities are not.",
     ],
     [
-        'ref' => 'JP-2008', 'title' => 'Germasogeia Family Villa', 'intent' => 'rent',
+        'ref' => 'REM-2008', 'title' => 'Germasogeia Family Villa', 'intent' => 'rent',
         'district' => 'limassol', 'area' => 'potamos', 'type' => 'villa',
         'price' => 4200, 'beds' => 4, 'baths' => 3, 'covered' => 260, 'plot' => 600,
         'year_built' => 2017, 'condition' => 'resale', 'featured' => 1,
@@ -146,7 +146,7 @@ $properties = [
         'description' => "A family villa in Potamos Germasogeias, within walking distance of two international schools. Offered unfurnished on a two-year lease with a break at twelve months.\n\nGarden maintenance and pool servicing are included.",
     ],
     [
-        'ref' => 'JP-2014', 'title' => 'Kato Paphos Seafront Flat', 'intent' => 'rent',
+        'ref' => 'REM-2014', 'title' => 'Kato Paphos Seafront Flat', 'intent' => 'rent',
         'district' => 'paphos', 'area' => 'kato-paphos', 'type' => 'apartment',
         'price' => 1850, 'beds' => 2, 'baths' => 1, 'covered' => 96, 'plot' => 0,
         'year_built' => 2012, 'condition' => 'renovated', 'featured' => 0,
@@ -156,7 +156,7 @@ $properties = [
         'description' => "Directly on the coastal path, renovated in 2024 and let furnished. Suitable for a long winter let or a twelve-month residential tenancy.",
     ],
     [
-        'ref' => 'JP-2019', 'title' => 'Protaras Summer House', 'intent' => 'rent',
+        'ref' => 'REM-2019', 'title' => 'Protaras Summer House', 'intent' => 'rent',
         'district' => 'famagusta', 'area' => 'pernera', 'type' => 'house',
         'price' => 3400, 'beds' => 3, 'baths' => 2, 'covered' => 165, 'plot' => 420,
         'year_built' => 2019, 'condition' => 'resale', 'featured' => 0,
@@ -237,7 +237,7 @@ foreach ($posts as $post) {
         continue;
     }
 
-    $post['author']       = 'JP Consulting Co';
+    $post['author']       = 'realestatemarket.cy';
     $post['status']       = 'published';
     $post['published_at'] = date('Y-m-d H:i:s', strtotime("-{$daysAgo} weeks"));
     $daysAgo += 3;

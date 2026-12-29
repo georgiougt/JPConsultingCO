@@ -21,12 +21,12 @@ if (!function_exists('demo_listings_count')) {
     function demo_listings_count(): int
     {
         $samples = [
-            'JP-1042' => 'Villa Thalassa', 'JP-0987' => 'Casa Aphrodite', 'JP-1121' => 'The Olive Residence',
-            'JP-1160' => 'Marina Penthouse 21', 'JP-1014' => 'Villa Kyrenia Sands', 'JP-1188' => 'Cape Greco House',
-            'JP-1203' => 'Aphrodite Hills Fairway Villa', 'JP-1210' => 'Old Town Townhouse',
-            'JP-1215' => 'Mackenzie Beach Apartment', 'JP-2001' => 'Marina Apartment, Long Let',
-            'JP-2008' => 'Germasogeia Family Villa', 'JP-2014' => 'Kato Paphos Seafront Flat',
-            'JP-2019' => 'Protaras Summer House',
+            'REM-1042' => 'Villa Thalassa', 'REM-0987' => 'Casa Aphrodite', 'REM-1121' => 'The Olive Residence',
+            'REM-1160' => 'Marina Penthouse 21', 'REM-1014' => 'Villa Kyrenia Sands', 'REM-1188' => 'Cape Greco House',
+            'REM-1203' => 'Aphrodite Hills Fairway Villa', 'REM-1210' => 'Old Town Townhouse',
+            'REM-1215' => 'Mackenzie Beach Apartment', 'REM-2001' => 'Marina Apartment, Long Let',
+            'REM-2008' => 'Germasogeia Family Villa', 'REM-2014' => 'Kato Paphos Seafront Flat',
+            'REM-2019' => 'Protaras Summer House',
         ];
 
         $count = 0;
@@ -121,12 +121,12 @@ if (!function_exists('golive_checks')) {
             "Tapping the telephone number dials a different one: make 'phone_href' match 'phone' in {$config}."
         );
         $checks[] = $check(
-            $email !== 'private@jpconsulting.co' || $ours(mail_domain($email)),
+            $email !== 'private@realestatemarket.cy' || $ours(mail_domain($email)),
             "Public email: {$email}.",
             "The public email, {$email}, is the sample one: 'email' in {$config}."
         );
         $checks[] = $check(
-            filter_var($notify, FILTER_VALIDATE_EMAIL) && ($notify !== 'private@jpconsulting.co' || $ours(mail_domain($notify))),
+            filter_var($notify, FILTER_VALIDATE_EMAIL) && ($notify !== 'private@realestatemarket.cy' || $ours(mail_domain($notify))),
             "Enquiries are emailed to {$notify}.",
             "Enquiries are emailed to {$notify}, the sample address: 'notify_email' in {$config}."
         );
