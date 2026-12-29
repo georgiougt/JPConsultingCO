@@ -41,7 +41,7 @@ $config = [
     'trusted_proxies' => [],
 
     // Default social share image, used by pages with no picture of their own.
-    'og_image'   => 'https://images.pexels.com/photos/1571460/pexels-photo-1571460.jpeg',
+    'og_image'   => 'assets/images/share.jpg',
 
     // Filesystem paths. storage/ and src/ are denied to the web server in .htaccess.
     'db'         => __DIR__ . '/../storage/jpconsulting.sqlite',

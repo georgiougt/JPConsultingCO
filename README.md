@@ -296,6 +296,11 @@ made-up numbers is worse than one with none. Limassol runs to 279 words and
 Paphos 246; 400+ is the target, and the client's own market knowledge is what
 makes these pages rank rather than the template around them.
 
+**Home page photograph.** `assets/images/limassol-seafront*.webp`, from Pexels photo
+8332870 by Mikhail Nilov (free for commercial use), recoloured to golden hour. It was
+taken while the One tower was still under construction, cranes included. To replace
+it, keep the file names and the 1.97:1 shape, with the towers in the right half.
+
 **Still placeholder.** Every listing, price, photograph, team member, office
 address and phone number. `/admin/settings` shows a live go-live checklist.
 

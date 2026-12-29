@@ -43,7 +43,7 @@ return [
     'hero.h1_em'       => 'Mediterranean',
     'hero.h1_line2'    => 'Living',
     'hero.lede'        => "A private collection of beachfront villas, marina penthouses and hillside estates — represented exclusively across the island's most sought-after coastlines.",
-    'hero.alt'         => 'Open-plan living space in a contemporary Mediterranean villa',
+    'hero.alt'         => 'The Limassol seafront at golden hour, with towers along the shore and the sun on the sea',
     'hero.listed'      => 'Properties listed',
 
     'featured.eyebrow' => 'The Collection',

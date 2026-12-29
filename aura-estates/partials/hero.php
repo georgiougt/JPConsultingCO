@@ -4,9 +4,12 @@
  * @var array $search
  * @var array $counts   live register tallies
  */
-$heroImage = 'https://images.pexels.com/photos/1571460/pexels-photo-1571460.jpeg';
-$heroWide  = pexels($heroImage, 2000, 1400);
-$heroTall  = pexels($heroImage, 900, 1400);
+$heroWide   = asset('assets/images/limassol-seafront.webp');
+$heroMedium = asset('assets/images/limassol-seafront-1800.webp');
+$heroTall   = asset('assets/images/limassol-seafront-tall.webp');
+$heroSet    = $heroMedium . ' 1800w, ' . $heroWide . ' 2800w';
+// The panorama is as tall as the screen, so its width follows the height.
+$heroSizes  = 'max(112vw, 197vh)';
 
 $forSale = (int) ($counts['sale'] ?? 0);
 $forRent = (int) ($counts['rent'] ?? 0);
@@ -19,25 +22,30 @@ $figures = array_filter([
 ], static fn (array $figure): bool => $figure['count'] > 0);
 ?>
 <?php /* The hero plate is the LCP element — start fetching it during head parsing. */ ?>
-<link rel="preload" as="image" href="<?= e($heroWide) ?>" media="(min-width: 768px)" fetchpriority="high">
-<link rel="preload" as="image" href="<?= e($heroTall) ?>" media="(max-width: 767px)" fetchpriority="high">
-<section class="on-dark relative flex min-h-[100svh] items-center overflow-hidden bg-stone-900">
+<link rel="preload" as="image" href="<?= e($heroWide) ?>" imagesrcset="<?= e($heroSet) ?>" imagesizes="<?= e($heroSizes) ?>" media="(min-width: 1024px)" fetchpriority="high">
+<link rel="preload" as="image" href="<?= e($heroTall) ?>" media="(max-width: 1023px)" fetchpriority="high">
+<section class="hero on-dark relative flex min-h-[100svh] overflow-hidden bg-stone-900">
 
-    <!-- Background plate -->
-    <picture>
-        <source media="(max-width: 767px)" srcset="<?= e($heroTall) ?>">
-        <img src="<?= e($heroWide) ?>"
-             alt="<?= e(t('hero.alt')) ?>"
-             class="absolute inset-0 h-full w-full object-cover"
-             fetchpriority="high">
-    </picture>
-    <!-- Two scrims: one for the masthead and foot, one behind the words, so the
-         copy holds up whatever photograph goes here. -->
-    <div class="absolute inset-0 bg-gradient-to-b from-stone-900/70 via-stone-900/15 to-stone-900/80"></div>
-    <div class="absolute inset-0 bg-stone-900/50 md:bg-transparent md:bg-gradient-to-r md:from-stone-900/85 md:via-stone-900/55 md:to-transparent"></div>
+    <!-- The Limassol seafront. On wide screens it glides once along the shore
+         and comes to rest; see .hero-plate in tailwind.src.css. -->
+    <div class="hero-plate absolute inset-x-0 top-0 h-[860px] overflow-hidden lg:h-full">
+        <picture>
+            <source media="(max-width: 1023px)" srcset="<?= e($heroTall) ?>">
+            <img src="<?= e($heroWide) ?>" srcset="<?= e($heroSet) ?>" sizes="<?= e($heroSizes) ?>"
+                 alt="<?= e(t('hero.alt')) ?>"
+                 class="h-full w-full object-cover"
+                 fetchpriority="high">
+        </picture>
+    </div>
+    <!-- Scrims: behind the words at the top, behind the search and figures at
+         the foot. The city in between is left clear. -->
+    <div class="absolute inset-x-0 top-0 h-[860px] bg-[linear-gradient(to_bottom,rgb(28_25_23/.62),rgb(28_25_23/.78)_32%,rgb(28_25_23/.74)_39%,rgb(28_25_23/0)_50%,rgb(28_25_23/0)_60%,rgb(28_25_23))] lg:hidden"></div>
+    <div class="absolute inset-0 hidden bg-[linear-gradient(to_right,rgb(28_25_23/.58),rgb(28_25_23/.4)_38%,rgb(28_25_23/0)_62%)] lg:block"></div>
+    <div class="absolute inset-0 hidden bg-[linear-gradient(to_bottom,rgb(28_25_23/.45),rgb(28_25_23/0)_30%,rgb(28_25_23/0)_60%,rgb(28_25_23/.78))] lg:block"></div>
 
-    <!-- Copy -->
-    <div class="relative mx-auto w-full max-w-7xl px-5 pb-16 pt-32 sm:px-8 lg:px-12 lg:pb-24 lg:pt-40">
+    <!-- Copy: words in the sky, search on the water. -->
+    <div class="relative mx-auto flex w-full max-w-7xl flex-col justify-between px-5 pb-12 pt-28 sm:px-8 lg:px-12 lg:pb-14 lg:pt-32">
+        <div class="hero-words">
         <p class="mb-5 text-[0.7rem] font-medium uppercase tracking-widest text-sand-300 sm:text-xs">
             <?= e(t('hero.eyebrow')) ?>
         </p>
@@ -47,16 +55,18 @@ $figures = array_filter([
             <span class="italic text-sand-200"><?= e(t('hero.h1_em')) ?></span> <?= e(t('hero.h1_line2')) ?>
         </h1>
 
-        <p class="mt-6 max-w-xl text-base leading-relaxed text-white/90 sm:text-lg">
+        <p class="mt-6 max-w-xl text-base leading-relaxed text-white lg:max-w-[26rem] sm:text-lg">
             <?= e(t('hero.lede')) ?>
         </p>
+        </div>
 
+        <div class="mt-40 lg:mt-24">
         <!-- Property search -->
         <?php render(__DIR__ . '/search.php', ['search' => $search, 'values' => [], 'variant' => 'hero']); ?>
 
         <!-- Live register -->
         <?php if ($figures): ?>
-            <dl class="mt-10 flex items-stretch gap-y-6 border-t border-white/20 pt-7 sm:mt-14">
+            <dl class="mt-10 flex items-stretch gap-y-6 border-t border-white/20 pt-7 sm:mt-10">
                 <?php foreach (array_values($figures) as $i => $figure): ?>
                     <div class="relative flex flex-col justify-between <?= $i > 0 ? 'ml-4 border-l border-white/20 pl-4 min-[390px]:ml-6 min-[390px]:pl-6 sm:ml-10 sm:pl-10' : '' ?>">
                         <dt class="text-[0.7rem] uppercase tracking-wider text-white/80"><?= e($figure['label']) ?></dt>
@@ -78,5 +88,6 @@ $figures = array_filter([
                 <?php endforeach; ?>
             </dl>
         <?php endif; ?>
+        </div>
     </div>
 </section>
