@@ -1,8 +1,8 @@
 {
-  "name": "jpconsulting-coastal",
+  "name": "realestatemarket-site",
   "version": "1.0.0",
   "private": true,
-  "description": "JP Consulting Co — Direction 1. Tailwind build only; the site itself is plain PHP with no runtime dependencies.",
+  "description": "realestatemarket.cy — Direction 1. Tailwind build only; the site itself is plain PHP with no runtime dependencies.",
   "scripts": {
     "build": "tailwindcss -i assets/tailwind.src.css -o assets/tailwind.css --minify",
     "watch": "tailwindcss -i assets/tailwind.src.css -o assets/tailwind.css --watch"

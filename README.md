@@ -1,4 +1,4 @@
-# JP Consulting Co — Cyprus Property Front-End
+# realestatemarket.cy — Cyprus Property Front-End
 
 One brand, three layout directions for the Cyprus property market. Each direction is a
 self-contained PHP module: a composition root (`index.php`), a mock dataset (`data/`),
@@ -13,7 +13,7 @@ They share the helper file in `shared/`.
 | 4 | AuraGlass Cyprus | `auraglass-cyprus/` | Immersive Glassmorphic PropTech Portal & interactive search engine | Frosted glass (`backdrop-blur-md bg-white/10 border-white/20`), emerald & cyan ambient mesh, Outfit + Plus Jakarta Sans |
 
 Directions 1 and 3 still sit in folders named after their original pitch brands; Direction 4 sits in `auraglass-cyprus/`; the
-brand across the site is JP Consulting Co / AuraGlass Cyprus. Rename them if you'd rather they read
+client chose the name realestatemarket.cy for Direction 1 in December 2026; the other three, kept as pitches, still say JP Consulting Co / AuraGlass Cyprus. Rename them if you'd rather they read
 `direction-1-coastal/` and `direction-3-investor/`; nothing outside `README.md`
 depends on the names.
 
@@ -23,13 +23,13 @@ Everything below is placeholder content — replace before anything goes live.
 
 | | |
 |---|---|
-| Trading name | JP Consulting Co / AuraGlass Cyprus |
-| Legal entity | JP Consulting Co Ltd |
+| Trading name | realestatemarket.cy (Direction 1); JP Consulting Co / AuraGlass Cyprus (the pitches) |
+| Legal entity | JP Consulting Co Ltd — confirm with the client that the company keeps its name |
 | Registration | Blank until the client supplies it; hidden while blank |
 | Head office | 28 Oktovriou Avenue 249, Olympic Residence, 3035 Limassol |
 | Offices | Limassol, Larnaca, London |
 | Phone | +357 25 000 000 |
-| Email | `private@` (Direction 1), `invest@` (Direction 3), `proptech@` (Direction 4) `@jpconsulting.co` |
+| Email | `private@realestatemarket.cy` (Direction 1, mailbox not created yet); `invest@` (Direction 3), `proptech@` (Direction 4) `@jpconsulting.co` |
 | Listing IDs | `JP-####` / `AG-####` |
 
 ## Running
@@ -234,7 +234,7 @@ carries the absolute sitemap URL for whichever host the site lands on.
 Content has clean paths — `/property/villa-thalassa` and
 `/blog/limassol-marina-five-years-on`, built by `property_url()` and `post_url()`
 so the shape is one edit away. The old query-string forms 301 to them, and so
-does a lookup by reference (`/property/jp-1042`).
+does a lookup by reference (`/property/rem-1042`).
 
 URLs are canonicalised with single-hop 301s: `/about/`, `/about.php`, `/About`
 and `/index.php` all redirect to one address, query strings intact. Admin URLs
@@ -295,6 +295,10 @@ what to watch — and quotes no invented statistics, because a location page wit
 made-up numbers is worse than one with none. Limassol runs to 279 words and
 Paphos 246; 400+ is the target, and the client's own market knowledge is what
 makes these pages rank rather than the template around them.
+
+**The name.** `name`, `legal` and the email addresses are in `src/config.php`, the logo is
+`wordmark()` in `src/helpers.php`, and `ref_prefix` starts new listing references
+(REM-1043). The database file keeps its old name so that existing data is found.
 
 **Home page photograph.** `assets/images/limassol-seafront*.webp`, from Pexels photo
 8332870 by Mikhail Nilov (free for commercial use), recoloured to golden hour. It was

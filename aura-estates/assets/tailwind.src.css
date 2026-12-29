@@ -112,6 +112,7 @@ p { text-wrap: pretty; }
     box-shadow: 0 1px 0 rgba(28, 25, 23, 0.08);
 }
 #site-header[data-state="solid"] [data-ink]           { color: #1c1917; }
+#site-header[data-state="solid"] [data-ink-accent]    { color: #7a5313; }
 #site-header[data-state="solid"] [data-ink-muted]     { color: #57534e; }
 #site-header[data-state="solid"] [data-ink-nav]       { color: #44403c; }
 #site-header[data-state="solid"] [data-ink-nav]:hover { color: #7a5313; }

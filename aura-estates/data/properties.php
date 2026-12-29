@@ -1,13 +1,13 @@
 <?php
 /**
- * JP Consulting Co, Direction 1 — mock dataset.
+ * realestatemarket.cy, Direction 1 — mock dataset.
  * Swap this file for a repository/API call; the templates only read the keys below.
  */
 
 return [
     'featured' => [
         [
-            'id'        => 'JP-1042',
+            'id'        => 'REM-1042',
             'title'     => 'Villa Thalassa',
             'location'  => 'Amathus Coast, Limassol',
             'price'     => 4850000,
@@ -20,7 +20,7 @@ return [
             'blurb'     => 'Infinity-edge pool and 40m of private shoreline, minutes from Limassol Marina.',
         ],
         [
-            'id'        => 'JP-0987',
+            'id'        => 'REM-0987',
             'title'     => 'Casa Aphrodite',
             'location'  => 'Sea Caves, Paphos',
             'price'     => 3290000,
@@ -33,7 +33,7 @@ return [
             'blurb'     => 'Cantilevered living pavilion facing the Akamas peninsula sunset line.',
         ],
         [
-            'id'        => 'JP-1121',
+            'id'        => 'REM-1121',
             'title'     => 'The Olive Residence',
             'location'  => 'Pissouri Bay, Limassol',
             'price'     => 2740000,
@@ -46,7 +46,7 @@ return [
             'blurb'     => 'Terraced stone-and-glass estate set in a mature grove of century-old olives.',
         ],
         [
-            'id'        => 'JP-1160',
+            'id'        => 'REM-1160',
             'title'     => 'Marina Penthouse 21',
             'location'  => 'Limassol Marina, Limassol',
             'price'     => 5600000,
@@ -59,7 +59,7 @@ return [
             'blurb'     => 'Full-floor penthouse with a private 18m berth and 270° harbour outlook.',
         ],
         [
-            'id'        => 'JP-1014',
+            'id'        => 'REM-1014',
             'title'     => 'Villa Kyrenia Sands',
             'location'  => 'Coral Bay, Paphos',
             'price'     => 1980000,
@@ -72,7 +72,7 @@ return [
             'blurb'     => 'Shaded courtyard villa a short walk from the Blue Flag beaches of Coral Bay.',
         ],
         [
-            'id'        => 'JP-1188',
+            'id'        => 'REM-1188',
             'title'     => 'Cape Greco House',
             'location'  => 'Protaras, Famagusta',
             'price'     => 2150000,

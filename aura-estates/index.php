@@ -1,6 +1,6 @@
 <?php
 /**
- * JP CONSULTING CO — Layout Direction 1: "Coastal Luxury"
+ * realestatemarket.cy — Layout Direction 1: "Coastal Luxury"
  * Home page: hero + quick search, featured listings, residency strip, journal.
  *
  * Run locally:  php -S localhost:8080 -t . router.php   (from the repository root)

@@ -27,7 +27,7 @@ if (!$property || $property['status'] === 'draft') {
 }
 
 // One address per listing. The old /property?ref=… form and a lookup by
-// reference (/property/jp-1042) both redirect to the slug URL.
+// reference (/property/rem-1042) both redirect to the slug URL.
 if (!$posted && current_path() !== '/property/' . $property['slug']) {
     header('Location: ' . property_url($property), true, 301);
     exit;

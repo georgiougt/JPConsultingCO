@@ -41,7 +41,7 @@ if (!function_exists('admin_login_page')) {
 <body class="flex h-full items-center justify-center bg-stone-900 px-5 py-12 font-sans">
     <main class="w-full max-w-sm">
         <div class="text-center">
-            <p class="font-display text-3xl font-semibold text-white">JP <span class="text-sand-300">Consulting Co</span></p>
+            <p class="font-display text-3xl font-semibold text-white"><?= wordmark() ?></p>
             <p class="mt-2 text-xs uppercase tracking-[0.25em] text-stone-400">Staff area</p>
         </div>
 

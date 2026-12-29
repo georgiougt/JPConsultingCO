@@ -112,7 +112,7 @@ if (!function_exists('db_migrate')) {
                 excerpt      TEXT    NOT NULL DEFAULT '',
                 body         TEXT    NOT NULL DEFAULT '',
                 image        TEXT    NOT NULL DEFAULT '',
-                author       TEXT    NOT NULL DEFAULT 'JP Consulting Co',
+                author       TEXT    NOT NULL DEFAULT 'realestatemarket.cy',
                 status       TEXT    NOT NULL DEFAULT 'published',
                 published_at TEXT    NOT NULL,
                 created_at   TEXT    NOT NULL,
@@ -297,8 +297,8 @@ if (!function_exists('slugify')) {
 
 if (!function_exists('search_key')) {
     /**
-     * What a typed search and a stored text are compared by: "jp 1042" and
-     * "JP-1042" agree, and so do "Вилла" and "вилла", or "Λεμεσός" without
+     * What a typed search and a stored text are compared by: "rem 1042" and
+     * "REM-1042" agree, and so do "Вилла" and "вилла", or "Λεμεσός" without
      * its accent.
      */
     function search_key(string $value): string

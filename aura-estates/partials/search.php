@@ -267,7 +267,7 @@ $sub     = 'w-full min-w-0 rounded-lg border border-stone-400 bg-white px-3 py-2
 
             <label class="min-w-0">
                 <span class="mb-2 block text-xs font-semibold text-stone-800"><?= e(t('search.reference')) ?></span>
-                <input type="search" name="reference" placeholder="JP-1042" autocomplete="off"
+                <input type="search" name="reference" placeholder="REM-1042" autocomplete="off"
                        value="<?= e((string) ($values['reference'] ?? '')) ?>"
                        class="<?= $sub ?> placeholder:text-stone-500">
             </label>

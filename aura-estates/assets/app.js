@@ -1,4 +1,4 @@
-/* JP Consulting Co, Direction 1 — header state, menus, search bar, enquiry
+/* realestatemarket.cy, Direction 1 — header state, menus, search bar, enquiry
    forms, photo viewer, map, scroll reveal. Wording comes from the page, never
    from here: this file is the same in every language. */
 (function () {

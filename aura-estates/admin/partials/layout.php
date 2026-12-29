@@ -181,7 +181,7 @@ if (!function_exists('admin_page')) {
             <aside class="flex shrink-0 flex-col bg-stone-900 text-stone-300 lg:w-64">
                 <div class="flex items-center justify-between px-6 py-5 lg:block">
                     <a href="<?= e(url('/admin/')) ?>" class="flex items-baseline gap-2">
-                        <span class="font-display text-xl font-semibold text-white">JP</span>
+                        <span class="font-display text-lg font-semibold text-white"><?= wordmark() ?></span>
                         <span class="text-[0.6rem] uppercase tracking-[0.2em] text-stone-500">Admin</span>
                     </a>
                     <button type="button" id="adm-nav-toggle"

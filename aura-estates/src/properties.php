@@ -253,7 +253,7 @@ if (!function_exists('property_ids_matching')) {
      * Listings whose reference or title, in any language, contains $text.
      *
      * Compared in PHP because SQLite's LIKE knows upper and lower case only
-     * for English letters, and because "jp 1042" has to find JP-1042.
+     * for English letters, and because "rem 1042" has to find REM-1042.
      *
      * @return array<int, int>
      */
@@ -283,7 +283,7 @@ if (!function_exists('property_ids_matching')) {
 
 if (!function_exists('property_find_by_reference')) {
     /**
-     * The public listing a typed reference means: "JP-1042", "jp1042" or just
+     * The public listing a typed reference means: "REM-1042", "rem1042" or just
      * "1042" when only one listing has that number. Null for anything else.
      */
     function property_find_by_reference(string $text): ?array
@@ -542,14 +542,16 @@ if (!function_exists('property_images_save')) {
 }
 
 if (!function_exists('property_next_ref')) {
-    /** Next free JP-#### reference. */
+    /** Next free reference, such as REM-1043; the prefix is in src/config.php. */
     function property_next_ref(): string
     {
-        $max = (int) db()->query(
-            "SELECT COALESCE(MAX(CAST(SUBSTR(ref, 4) AS INTEGER)), 1000) FROM properties WHERE ref LIKE 'JP-%'"
-        )->fetchColumn();
+        $prefix = site('ref_prefix') . '-';
+        $stmt   = db()->prepare(
+            'SELECT COALESCE(MAX(CAST(SUBSTR(ref, :from) AS INTEGER)), 1000) FROM properties WHERE SUBSTR(ref, 1, :length) = :prefix'
+        );
+        $stmt->execute([':from' => strlen($prefix) + 1, ':length' => strlen($prefix), ':prefix' => $prefix]);
 
-        return 'JP-' . str_pad((string) ($max + 1), 4, '0', STR_PAD_LEFT);
+        return $prefix . str_pad((string) ((int) $stmt->fetchColumn() + 1), 4, '0', STR_PAD_LEFT);
     }
 }
 

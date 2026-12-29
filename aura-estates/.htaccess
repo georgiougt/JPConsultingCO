@@ -1,4 +1,4 @@
-# JP Consulting Co — production rules (Apache / LiteSpeed).
+# realestatemarket.cy — production rules (Apache / LiteSpeed).
 # The dev server uses ../router.php instead; the two behave the same way.
 # Works unchanged at a domain root and in a subfolder. <Directory> is not legal
 # in this file and takes the whole site down: uploads/ has its own .htaccess.
